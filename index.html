@@ -12,6 +12,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- External Firebase Config (keep this file separate in GitHub so you never have to re-paste keys) -->
+    <script src="config.js"></script>
     <script>
         tailwind.config = {
             theme: {
@@ -98,7 +100,7 @@
                 <div class="flex items-center gap-2 sm:gap-3 shrink-0">
                     <button id="openSyncModalBtn" type="button" aria-label="Sync and Backup" title="Sync & Backup"
                         class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 active:scale-[0.98] transition-all">
-                        <i id="syncStatusIcon" data-lucide="cloud-off" class="w-4 h-4 text-slate-500"></i>
+                        <i id="syncStatusIcon" data-lucide="cloud-off" class="w-4 h-4 text-slate-500 pointer-events-none"></i>
                         <span class="hidden md:inline">Sync</span>
                     </button>
                     <button id="openAiDrawerBtn" type="button"
@@ -581,27 +583,18 @@
             async init() {
                 const badge = document.getElementById('cloudStatusBadge');
                 const desc = document.getElementById('cloudStatusDesc');
-                const icon = document.getElementById('syncStatusIcon');
+                const syncBtn = document.getElementById('openSyncModalBtn');
                 const pushBtn = document.getElementById('pushLocalToCloudBtn');
 
-                // PASTE_YOUR_FIREBASE_CONFIG_HERE: replace null with your Firebase config object { apiKey: "...", ... }
-                const MANUAL_FIREBASE_CONFIG = {
-                    apiKey: "AIzaSyAw6ibF4ODInCDus6K8sJfH78fFoUn-2Ls",
-                    authDomain: "homemed-tracker.firebaseapp.com",
-                    projectId: "homemed-tracker",
-                    storageBucket: "homemed-tracker.firebasestorage.app",
-                    messagingSenderId: "47540179771",
-                    appId: "1:47540179771:web:e80877db50f10832015d1e"
-                    };
-
                 try {
-                    const rawConfig = MANUAL_FIREBASE_CONFIG
-                        ? JSON.stringify(MANUAL_FIREBASE_CONFIG)
-                        : (typeof __firebase_config !== 'undefined' ? __firebase_config : null);
+                    const externalConfig = (typeof window.FIREBASE_CONFIG !== 'undefined' && window.FIREBASE_CONFIG && window.FIREBASE_CONFIG.apiKey)
+                        ? JSON.stringify(window.FIREBASE_CONFIG)
+                        : null;
+                    const rawConfig = externalConfig || (typeof __firebase_config !== 'undefined' ? __firebase_config : null);
 
                     if (!rawConfig) {
                         badge.textContent = 'Local Mode';
-                        desc.textContent = 'Cloud config is not active in this browser. Paste your Firebase config into index.html (see firebase_setup_guide.md) to enable live family sync, or use Export / Import below.';
+                        desc.textContent = 'Cloud config is not active in this browser. Add a config.js file to your GitHub repo to enable live family sync, or use Export / Import below.';
                         return;
                     }
 
@@ -623,8 +616,12 @@
                     badge.textContent = 'Live Connected';
                     badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
                     desc.textContent = 'Changes sync in real time with anyone using this shared app link.';
-                    icon.setAttribute('data-lucide', 'cloud');
-                    icon.className = 'w-4 h-4 text-emerald-600';
+
+                    // Update top Sync button directly so the green cloud icon always renders cleanly
+                    if (syncBtn) {
+                        syncBtn.className = 'inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-sm font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 active:scale-[0.98] transition-all';
+                        syncBtn.innerHTML = `<i data-lucide="cloud" class="w-4 h-4 text-emerald-600 pointer-events-none"></i><span class="hidden md:inline">Sync</span>`;
+                    }
                     pushBtn.classList.remove('hidden');
                     lucide.createIcons();
 
