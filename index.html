@@ -584,14 +584,28 @@
                 const icon = document.getElementById('syncStatusIcon');
                 const pushBtn = document.getElementById('pushLocalToCloudBtn');
 
+                // PASTE_YOUR_FIREBASE_CONFIG_HERE: replace null with your Firebase config object { apiKey: "...", ... }
+                const MANUAL_FIREBASE_CONFIG = {
+                    apiKey: "AIzaSyAw6ibF4ODInCDus6K8sJfH78fFoUn-2Ls",
+                    authDomain: "homemed-tracker.firebaseapp.com",
+                    projectId: "homemed-tracker",
+                    storageBucket: "homemed-tracker.firebasestorage.app",
+                    messagingSenderId: "47540179771",
+                    appId: "1:47540179771:web:e80877db50f10832015d1e"
+                    };
+
                 try {
-                    if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+                    const rawConfig = MANUAL_FIREBASE_CONFIG
+                        ? JSON.stringify(MANUAL_FIREBASE_CONFIG)
+                        : (typeof __firebase_config !== 'undefined' ? __firebase_config : null);
+
+                    if (!rawConfig) {
                         badge.textContent = 'Local Mode';
-                        desc.textContent = 'Cloud config is not active in this browser. Your data is safely saved on this device, and you can use Export / Import below to share with family.';
+                        desc.textContent = 'Cloud config is not active in this browser. Paste your Firebase config into index.html (see firebase_setup_guide.md) to enable live family sync, or use Export / Import below.';
                         return;
                     }
 
-                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const firebaseConfig = JSON.parse(rawConfig);
                     const app = initializeApp(firebaseConfig);
                     const auth = getAuth(app);
                     this.db = getFirestore(app);
