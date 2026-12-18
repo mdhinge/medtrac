@@ -787,68 +787,71 @@
             el.classList.remove('flex');
         }
 
-        /* replaced with next set of code to use gemini-2.0-flash
-        // Gemini AI Call helper
+        // Cache the working Gemini model discovered for this user's API key
+        let _resolvedGeminiModel = null;
+
+        async function getAvailableGeminiModel(apiKey) {
+            if (_resolvedGeminiModel) return _resolvedGeminiModel;
+
+            // Query Gemini API for the exact models enabled on this API key
+            const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
+            const res = await fetch(listUrl);
+            if (!res.ok) {
+                throw new Error('API_ERROR_' + res.status);
+            }
+            const data = await res.json();
+            const supported = (data.models || []).filter(
+                (m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent')
+            );
+
+            // Prefer any Flash model, otherwise fall back to the first supported Gemini model
+            const preferred =
+                supported.find((m) => m.name.toLowerCase().includes('flash') && !m.name.toLowerCase().includes('image') && !m.name.toLowerCase().includes('tts')) ||
+                supported.find((m) => m.name.toLowerCase().includes('gemini')) ||
+                supported[0];
+
+            if (!preferred) {
+                throw new Error('NO_MODEL_AVAILABLE');
+            }
+            // m.name is like "models/gemini-..."
+            _resolvedGeminiModel = preferred.name.replace(/^models\//, '');
+            return _resolvedGeminiModel;
+        }
+
+        // Gemini AI Call helper (auto-discovers a working model for your API key)
         async function callGemini(prompt, expectJson = false) {
             const apiKey = getGeminiApiKey();
             if (!apiKey) {
                 throw new Error('NO_API_KEY');
             }
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+            const model = await getAvailableGeminiModel(apiKey);
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
             const body = {
                 contents: [{ parts: [{ text: prompt }] }]
             };
             if (expectJson) {
                 body.generationConfig = { responseMimeType: 'application/json' };
             }
+
             const res = await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             });
+
             if (!res.ok) {
+                const errText = await res.text().catch(() => '');
+                console.error('Gemini API error:', res.status, model, errText);
                 throw new Error('API_ERROR_' + res.status);
             }
-            const data = await res.json();
-            return data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        }
-        */
-        // Gemini AI Call helper (with model fallback & clean error reporting)
-        async function callGemini(prompt, expectJson = false) {
-            const apiKey = getGeminiApiKey();
-            if (!apiKey) {
-                throw new Error('NO_API_KEY');
-            }
-            const models = ['gemini-2.0-flash', 'gemini-1.5-flash'];
-            let lastStatus = null;
 
-            for (const model of models) {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                const body = {
-                    contents: [{ parts: [{ text: prompt }] }]
-                };
-                if (expectJson) {
-                    body.generationConfig = { responseMimeType: 'application/json' };
-                }
-                const res = await fetch(url, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(body)
-                });
-                if (res.ok) {
-                    const data = await res.json();
-                    let text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                    if (expectJson) {
-                        text = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-                    }
-                    return text;
-                }
-                lastStatus = res.status;
-                if (res.status !== 404) {
-                    break;
-                }
+            const data = await res.json();
+            let text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (expectJson) {
+                text = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
             }
-            throw new Error('API_ERROR_' + lastStatus);
+            return text;
         }
         
         // Wire up UI on DOMContentLoaded
