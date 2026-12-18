@@ -646,7 +646,7 @@
                         snapshot.forEach((docSnap) => {
                             cloudMeds.push({ id: docSnap.id, ...docSnap.data() });
                         });
-                        if (cloudMeds.length > 0 && typeof window.onCloudMedsUpdated === 'function') {
+                        if (typeof window.onCloudMedsUpdated === 'function') {
                             window.onCloudMedsUpdated(cloudMeds);
                         }
                     },
