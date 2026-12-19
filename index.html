@@ -1,48 +1,110 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HomeMed Tracker — Smart Family Medicine Kit</title>
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Google Font: Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
-    <!-- External Firebase Config (kept separate so updating index.html never wipes your keys) -->
+    <!-- External Firebase Config (leave config.js untouched on GitHub) -->
     <script src="config.js"></script>
+
+    <!-- Firebase Compat SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+
     <style>
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-            background-color: #f8fafc;
+        /* Fix mobile browser address bar / bottom toolbar clipping on all modals */
+        #medModal,
+        #syncModal,
+        #aiModal {
+            padding: 0.75rem !important;
+            align-items: center !important;
+            justify-content: center !important;
         }
-        /* Smooth modal transitions */
-        .modal-backdrop {
-            background-color: rgba(15, 23, 42, 0.45);
-            backdrop-filter: blur(2px);
+
+        #medModal > div,
+        #syncModal > div,
+        #aiModal > div {
+            max-height: 90dvh !important;
+            max-height: 90vh; /* fallback for older browsers */
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
         }
-        /* Custom subtle scrollbar */
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: transparent; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+
+        /* Smoothly scroll modal bodies while keeping headers visible */
+        #medModal form,
+        #syncModal .modal-body,
+        #aiModal .modal-body {
+            overflow-y: auto !important;
+            -webkit-overflow-scrolling: touch;
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+        }
+
+        /* Always show up/down spinner arrows on number inputs (Quantity, Low Alert) */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            opacity: 1 !important;
+            height: 1.75rem;
+            cursor: pointer;
+        }
+
+        input[type="number"] {
+            -moz-appearance: number-input !important;
+            appearance: auto !important;
+        }
+
+        /* Mobile left/right swipe carousel for medicine cards */
+        @media (max-width: 639px) {
+            #medicineList {
+                display: flex !important;
+                flex-direction: row !important;
+                flex-wrap: nowrap !important;
+                overflow-x: auto !important;
+                overflow-y: hidden !important;
+                scroll-snap-type: x mandatory !important;
+                -webkit-overflow-scrolling: touch !important;
+                gap: 0.875rem !important;
+                padding: 0.25rem 0.25rem 1rem 0.25rem !important;
+                scrollbar-width: none;
+            }
+
+            #medicineList::-webkit-scrollbar {
+                display: none;
+            }
+
+            #medicineList > .med-card {
+                flex: 0 0 88% !important;
+                max-width: 88% !important;
+                scroll-snap-align: center !important;
+            }
+
+            #medicineList .med-card-title {
+                font-size: 1.15rem !important;
+                font-weight: 800 !important;
+                color: #0f172a !important;
+            }
+        }
     </style>
 </head>
-<body class="min-h-screen flex flex-col text-slate-800">
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-800 antialiased">
 
     <!-- Disclaimer Banner -->
     <div class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-[11px] sm:text-xs text-amber-800">
-        <strong>Medical Disclaimer:</strong> HomeMed Tracker and AI suggestions are for quick reference only and do <strong>not</strong> replace professional medical advice from a doctor or pharmacist.
+        HomeMed Tracker and AI suggestions are for quick household reference only and do <strong>not</strong> replace professional medical advice from a doctor or pharmacist.
     </div>
 
     <!-- Header -->
-    <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200">
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
         <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
-            <!-- Brand -->
             <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center text-white shadow-sm shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
                     <i data-lucide="pill" class="w-5 h-5"></i>
                 </div>
                 <div class="truncate">
@@ -51,37 +113,36 @@
                 </div>
             </div>
 
-            <!-- Action Buttons -->
             <div class="flex items-center gap-2 shrink-0">
-                <!-- Sync Button (turns green with crisp cloud icon when Firebase connects) -->
+                <!-- Sync Button (turns green when Firebase is connected) -->
                 <button
                     type="button"
                     id="openSyncBtn"
-                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition shadow-sm"
-                    title="Family Sync & Backup"
+                    title="Family Sync & API Settings"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 transition"
                 >
-                    <span id="syncStatusIcon" class="flex items-center justify-center">
+                    <span id="syncStatusIcon" class="inline-flex items-center">
                         <i data-lucide="cloud-off" class="w-4 h-4 text-slate-400"></i>
                     </span>
-                    <span class="hidden sm:inline" id="syncBtnLabel">Sync</span>
+                    <span id="syncStatusLabel" class="hidden sm:inline">Sync</span>
                 </button>
 
                 <!-- Ask AI Button -->
                 <button
                     type="button"
                     id="openAiBtn"
-                    class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 hover:bg-teal-100 text-xs sm:text-sm font-medium text-teal-700 transition"
+                    title="Ask AI Assistant"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-teal-200 bg-teal-50 text-teal-700 text-xs sm:text-sm font-medium hover:bg-teal-100 transition"
                 >
                     <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    <span class="hidden md:inline">Ask AI Assistant</span>
-                    <span class="md:hidden">AI</span>
+                    <span class="hidden sm:inline">Ask AI</span>
                 </button>
 
                 <!-- Add Medicine Button -->
                 <button
                     type="button"
                     id="openAddBtn"
-                    class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 text-white text-xs sm:text-sm font-semibold hover:bg-teal-700 shadow-sm transition"
                 >
                     <i data-lucide="plus" class="w-4 h-4"></i>
                     <span>Add Med</span>
@@ -91,152 +152,214 @@
     </header>
 
     <!-- Main Content -->
-    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
 
-        <!-- Summary Stats Grid -->
-        <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-slate-500">Total Medicines</p>
-                    <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1">0</p>
-                    <p class="text-[11px] text-slate-400 mt-0.5">In family kit</p>
+        <!-- Dashboard Stat Tiles (Clickable Filters) -->
+        <section class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <button
+                type="button"
+                data-filter="all"
+                class="stat-tile text-left p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-teal-300 transition ring-2 ring-teal-500"
+            >
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500">Total Medicines</span>
+                    <i data-lucide="package" class="w-4 h-4 text-teal-600"></i>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
-                    <i data-lucide="package" class="w-5 h-5"></i>
-                </div>
-            </div>
+                <p id="statTotal" class="text-2xl font-bold text-slate-900 mt-1.5">0</p>
+            </button>
 
-            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-slate-500">Expiring Soon</p>
-                    <p id="statExpiring" class="text-2xl font-bold text-amber-600 mt-1">0</p>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Within 60 days</p>
+            <button
+                type="button"
+                data-filter="expiring"
+                class="stat-tile text-left p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-amber-300 transition"
+            >
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500">Expiring Soon</span>
+                    <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-                    <i data-lucide="clock" class="w-5 h-5"></i>
-                </div>
-            </div>
+                <p id="statExpiring" class="text-2xl font-bold text-amber-600 mt-1.5">0</p>
+            </button>
 
-            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-slate-500">Expired</p>
-                    <p id="statExpired" class="text-2xl font-bold text-rose-600 mt-1">0</p>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Do not use</p>
+            <button
+                type="button"
+                data-filter="expired"
+                class="stat-tile text-left p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-rose-300 transition"
+            >
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500">Expired</span>
+                    <i data-lucide="alert-circle" class="w-4 h-4 text-rose-500"></i>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
-                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
-                </div>
-            </div>
+                <p id="statExpired" class="text-2xl font-bold text-rose-600 mt-1.5">0</p>
+            </button>
 
-            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-sm flex items-center justify-between">
-                <div>
-                    <p class="text-xs font-medium text-slate-500">Low Stock</p>
-                    <p id="statLow" class="text-2xl font-bold text-purple-600 mt-1">0</p>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Time to restock</p>
+            <button
+                type="button"
+                data-filter="low"
+                class="stat-tile text-left p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-purple-300 transition"
+            >
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500">Low Stock</span>
+                    <i data-lucide="trending-down" class="w-4 h-4 text-purple-500"></i>
                 </div>
-                <div class="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center">
-                    <i data-lucide="box" class="w-5 h-5"></i>
-                </div>
-            </div>
+                <p id="statLow" class="text-2xl font-bold text-purple-600 mt-1.5">0</p>
+            </button>
         </section>
 
         <!-- Search & Filter Bar -->
-        <section class="flex flex-col sm:flex-row gap-3">
+        <section class="flex flex-col sm:flex-row gap-2.5">
             <div class="relative flex-1">
-                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
                 <input
                     type="text"
                     id="searchInput"
-                    placeholder="Search medicine name, ingredient, or use (e.g. headache)..."
-                    class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm"
+                    placeholder="Search name, ingredient, notes, or location..."
+                    class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                 />
             </div>
-            <select
-                id="categoryFilter"
-                class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 shadow-sm"
-            >
-                <option value="All">All Categories</option>
-                <option value="Pain Relief">Pain Relief</option>
-                <option value="Fever & Cold">Fever &amp; Cold</option>
-                <option value="Allergy">Allergy</option>
-                <option value="Digestion">Digestion</option>
-                <option value="First Aid">First Aid</option>
-                <option value="Vitamins">Vitamins</option>
-                <option value="Prescription">Prescription</option>
-                <option value="Other">Other</option>
-            </select>
+
+            <div class="flex gap-2">
+                <select
+                    id="categoryFilter"
+                    class="flex-1 sm:flex-none px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                    <option value="all">All Categories</option>
+                    <option value="Pain Relief">Pain Relief</option>
+                    <option value="Cold & Flu">Cold & Flu</option>
+                    <option value="Allergy">Allergy</option>
+                    <option value="First Aid">First Aid</option>
+                    <option value="Digestive">Digestive</option>
+                    <option value="Vitamins">Vitamins</option>
+                    <option value="Prescription">Prescription</option>
+                    <option value="Other">Other</option>
+                </select>
+
+                <select
+                    id="statusFilter"
+                    class="flex-1 sm:flex-none px-3 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                >
+                    <option value="all">All Statuses</option>
+                    <option value="expiring">Expiring Soon</option>
+                    <option value="expired">Expired</option>
+                    <option value="low">Low Stock</option>
+                    <option value="good">Good</option>
+                </select>
+            </div>
         </section>
 
-        <!-- Medicine Cards Grid -->
-        <section id="medGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></section>
+        <!-- Mobile Swipe Hint -->
+        <div id="swipeHint" class="flex sm:hidden items-center justify-between text-[11px] text-slate-500 px-1">
+            <span>Swipe left/right to browse medicines</span>
+            <span id="visibleCountLabel" class="font-medium text-slate-700"></span>
+        </div>
+
+        <!-- Medicine Cards Grid (desktop) / Swipe Carousel (mobile) -->
+        <section id="medicineList" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></section>
 
         <!-- Empty State -->
-        <section id="emptyState" class="hidden text-center py-14 bg-white rounded-2xl border border-dashed border-slate-300">
-            <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 mx-auto flex items-center justify-center mb-3">
+        <section id="emptyState" class="hidden text-center py-12 px-4 bg-white rounded-2xl border border-dashed border-slate-300">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
                 <i data-lucide="package-open" class="w-6 h-6"></i>
             </div>
-            <h3 class="text-base font-semibold text-slate-800">No medicines found</h3>
-            <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-sm mx-auto">
-                Your family medicine kit is currently empty or no items match your search. Tap <strong>Add Med</strong> to get started.
-            </p>
+            <h3 class="text-sm font-semibold text-slate-800">No medicines found</h3>
+            <p class="text-xs text-slate-500 mt-1">Tap <strong>Add Med</strong> to add your first medicine or adjust your filters.</p>
         </section>
     </main>
 
     <!-- Footer -->
-    <footer class="py-5 text-center text-xs text-slate-400 border-t border-slate-200/70 bg-white mt-auto">
-        HomeMed Tracker • Built for shared family care
+    <footer class="border-t border-slate-200 bg-white py-4 px-4 text-center text-xs text-slate-400">
+        HomeMed Tracker • Family Medicine Inventory
     </footer>
 
-    <!-- Add / Edit Medicine Modal -->
-    <div id="medModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" aria-modal="true" role="dialog">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[92vh] overflow-y-auto border border-slate-200">
-            <div class="sticky top-0 bg-white px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 z-10">
+    <!-- ==================== ADD / EDIT MEDICINE MODAL ==================== -->
+    <div id="medModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg border border-slate-200">
+            <!-- Modal Header -->
+            <div class="flex items-start justify-between px-5 py-4 border-b border-slate-100 shrink-0">
                 <div>
                     <h2 id="medModalTitle" class="text-lg font-bold text-slate-900">Add New Medicine</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Type a name and click AI Auto-Fill to fetch details automatically.</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Type a name for AI Auto-Fill, or scan the medicine strip.</p>
                 </div>
-                <button type="button" id="closeMedModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+                <button
+                    type="button"
+                    data-close-modal="medModal"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                    aria-label="Close"
+                >
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
+            <!-- Modal Form Body (scrollable) -->
             <form id="medForm" class="p-5 space-y-4">
-                <input type="hidden" id="medId">
+                <input type="hidden" id="editingId" />
 
+                <!-- Medicine Name -->
                 <div>
                     <label for="medName" class="block text-xs font-semibold text-slate-700 mb-1">Medicine Name *</label>
-                    <input type="text" id="medName" required placeholder="e.g., Pantotas-40 or Paracetamol"
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input
+                        type="text"
+                        id="medName"
+                        required
+                        placeholder="e.g., Pantotas-40 or Dolo-650"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
                 </div>
 
-                <!-- AI Auto-Fill Button -->
-                <div>
-                    <button
-                        type="button"
-                        id="aiAutoFillBtn"
-                        class="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition disabled:opacity-60"
-                    >
-                        <i data-lucide="sparkles" class="w-4 h-4"></i>
-                        <span id="aiAutoFillText">AI Auto-Fill</span>
-                    </button>
-                    <p id="aiAutoFillStatus" class="text-xs mt-1.5 hidden"></p>
+                <!-- AI Auto-Fill + Camera Strip Scan -->
+                <div class="space-y-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            id="aiAutoFillBtn"
+                            class="w-full py-2.5 px-3 rounded-xl bg-teal-600 text-white text-sm font-semibold flex items-center justify-center gap-2 hover:bg-teal-700 transition"
+                        >
+                            <i data-lucide="sparkles" class="w-4 h-4"></i>
+                            <span>AI Auto-Fill</span>
+                        </button>
+
+                        <div>
+                            <input
+                                type="file"
+                                id="scanLabelInput"
+                                accept="image/*"
+                                capture="environment"
+                                class="hidden"
+                            />
+                            <button
+                                type="button"
+                                id="scanLabelBtn"
+                                class="w-full py-2.5 px-3 rounded-xl border border-teal-200 bg-teal-50 text-teal-700 text-sm font-semibold flex items-center justify-center gap-2 hover:bg-teal-100 transition"
+                            >
+                                <i data-lucide="camera" class="w-4 h-4"></i>
+                                <span>Scan Strip / Label</span>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="aiAutoFillStatus" class="text-[11px] hidden"></p>
+                    <p id="scanLabelStatus" class="text-[11px] hidden"></p>
                 </div>
 
+                <!-- Active Ingredient -->
                 <div>
                     <label for="medIngredient" class="block text-xs font-semibold text-slate-700 mb-1">Active Ingredient / Content</label>
-                    <input type="text" id="medIngredient" placeholder="e.g., Paracetamol 500mg"
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input
+                        type="text"
+                        id="medIngredient"
+                        placeholder="e.g., Paracetamol 500mg"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Category & Form -->
+                <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="medCategory" class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
-                        <select id="medCategory" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <select id="medCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
                             <option value="Pain Relief">Pain Relief</option>
-                            <option value="Fever & Cold">Fever &amp; Cold</option>
+                            <option value="Cold & Flu">Cold & Flu</option>
                             <option value="Allergy">Allergy</option>
-                            <option value="Digestion">Digestion</option>
                             <option value="First Aid">First Aid</option>
+                            <option value="Digestive">Digestive</option>
                             <option value="Vitamins">Vitamins</option>
                             <option value="Prescription">Prescription</option>
                             <option value="Other">Other</option>
@@ -244,60 +367,124 @@
                     </div>
                     <div>
                         <label for="medFormType" class="block text-xs font-semibold text-slate-700 mb-1">Form</label>
-                        <select id="medFormType" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <select id="medFormType" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
                             <option value="Tablet">Tablet</option>
                             <option value="Capsule">Capsule</option>
-                            <option value="Syrup / Liquid">Syrup / Liquid</option>
-                            <option value="Cream / Ointment">Cream / Ointment</option>
+                            <option value="Syrup">Syrup</option>
                             <option value="Drops">Drops</option>
-                            <option value="Spray / Inhaler">Spray / Inhaler</option>
-                            <option value="Sachet / Powder">Sachet / Powder</option>
+                            <option value="Cream/Ointment">Cream/Ointment</option>
+                            <option value="Spray">Spray</option>
+                            <option value="Injection">Injection</option>
                             <option value="Other">Other</option>
                         </select>
                     </div>
                 </div>
 
-                <div class="grid grid-cols-3 gap-3">
+                <!-- Quantity, Unit, Low Alert (with visible up/down arrows) -->
+                <div class="grid grid-cols-3 gap-2.5">
                     <div>
                         <label for="medQty" class="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
-                        <input type="number" id="medQty" required min="0" value="1"
-                            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <input
+                            type="number"
+                            id="medQty"
+                            min="0"
+                            step="1"
+                            required
+                            value="1"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
                     </div>
                     <div>
                         <label for="medUnit" class="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
-                        <input type="text" id="medUnit" value="units" placeholder="tablets, ml..."
-                            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <input
+                            type="text"
+                            id="medUnit"
+                            value="units"
+                            placeholder="tabs, ml"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
                     </div>
                     <div>
                         <label for="medLowAlert" class="block text-xs font-semibold text-slate-700 mb-1">Low Alert</label>
-                        <input type="number" id="medLowAlert" min="0" value="2"
-                            class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                        <input
+                            type="number"
+                            id="medLowAlert"
+                            min="0"
+                            step="1"
+                            value="2"
+                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
                     </div>
                 </div>
 
+                <!-- Expiry Date -->
                 <div>
                     <label for="medExpiry" class="block text-xs font-semibold text-slate-700 mb-1">Expiry Date *</label>
-                    <input type="date" id="medExpiry" required
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input
+                        type="date"
+                        id="medExpiry"
+                        required
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
                 </div>
 
+                <!-- Storage Location -->
                 <div>
                     <label for="medLocation" class="block text-xs font-semibold text-slate-700 mb-1">Storage Location</label>
-                    <input type="text" id="medLocation" placeholder="e.g., Kitchen Cabinet, Bedroom Drawer"
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
+                    <input
+                        type="text"
+                        id="medLocation"
+                        placeholder="e.g., Kitchen Cabinet, Bedroom Drawer"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    />
                 </div>
 
+                <!-- Usage Notes -->
                 <div>
                     <label for="medNotes" class="block text-xs font-semibold text-slate-700 mb-1">Usage Notes / Dosage</label>
-                    <textarea id="medNotes" rows="2" placeholder="e.g., Take after food for acidity or heartburn..."
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"></textarea>
+                    <textarea
+                        id="medNotes"
+                        rows="2"
+                        placeholder="e.g., Take after food for acidity or heartburn..."
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                    ></textarea>
                 </div>
 
-                <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-                    <button type="button" id="cancelMedBtn" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition">
+                <!-- Batch-Aware Duplicate Notice -->
+                <div id="duplicateNotice" class="hidden rounded-xl border p-3 text-xs space-y-2">
+                    <p id="duplicateNoticeText" class="leading-relaxed"></p>
+                    <div id="duplicateNoticeActions" class="flex flex-wrap gap-2 hidden">
+                        <button
+                            type="button"
+                            id="mergeBatchBtn"
+                            class="px-3 py-1.5 rounded-lg bg-teal-600 text-white font-medium hover:bg-teal-700 transition"
+                        >
+                            Add Qty to Existing Batch
+                        </button>
+                        <button
+                            type="button"
+                            id="saveSeparateBtn"
+                            class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 font-medium hover:bg-slate-200 transition"
+                        >
+                            Save as Separate Entry
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                    <button
+                        type="button"
+                        data-close-modal="medModal"
+                        class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 transition"
+                    >
                         Cancel
                     </button>
-                    <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold shadow-sm transition">
+                    <button
+                        type="submit"
+                        id="saveMedBtn"
+                        class="px-5 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 shadow-sm transition"
+                    >
                         Save Medicine
                     </button>
                 </div>
@@ -305,541 +492,354 @@
         </div>
     </div>
 
-    <!-- Family Sync & Backup Modal -->
-    <div id="syncModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" aria-modal="true" role="dialog">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md max-h-[90vh] overflow-y-auto border border-slate-200 p-5">
-            <div class="flex items-start justify-between gap-3 pb-4 border-b border-slate-100">
-                <div class="flex items-center gap-2.5">
-                    <div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                        <i data-lucide="refresh-cw" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-base font-bold text-slate-900">Family Sync &amp; Backup</h2>
-                        <p class="text-xs text-slate-500">Share your medicine kit with family</p>
-                    </div>
-                </div>
-                <button type="button" id="closeSyncModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
+    <!-- ==================== SYNC & SETTINGS MODAL ==================== -->
+    <div id="syncModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-md border border-slate-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+                <h2 class="text-base font-bold text-slate-900">Family Sync & Settings</h2>
+                <button
+                    type="button"
+                    data-close-modal="syncModal"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+                >
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <!-- Cloud Status Card -->
-            <div class="mt-4 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                        <i data-lucide="cloud" class="w-4 h-4 text-slate-500"></i>
-                        Real-Time Cloud Sync
-                    </span>
-                    <span id="cloudStatusBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">
-                        Checking...
-                    </span>
+            <div class="modal-body p-5 space-y-5">
+                <!-- Firebase Connection Status -->
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold text-slate-700">Cloud Sync Status</span>
+                        <span id="syncModalBadge" class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700">Local Only</span>
+                    </div>
+                    <p id="syncModalDesc" class="text-xs text-slate-500 leading-relaxed">
+                        Data is saved locally in this browser. Add your Firebase config in <code>config.js</code> for live family sync.
+                    </p>
+                    <button
+                        type="button"
+                        id="pushLocalToCloudBtn"
+                        class="hidden w-full mt-2 py-2 px-3 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-700 transition"
+                    >
+                        Sync Local Medicines to Cloud
+                    </button>
                 </div>
-                <p id="cloudStatusDesc" class="text-xs text-slate-500 mt-1.5">
-                    Connecting to Firebase Firestore...
-                </p>
+
+                <!-- Manual Backup (Export / Import / Copy) -->
+                <div class="space-y-2.5">
+                    <h3 class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Manual Backup</h3>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button
+                            type="button"
+                            id="exportJsonBtn"
+                            class="py-2 px-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition"
+                        >
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            Export JSON
+                        </button>
+                        <label class="py-2 px-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 flex items-center justify-center gap-1.5 cursor-pointer transition">
+                            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                            Import JSON
+                            <input type="file" id="importJsonInput" accept="application/json" class="hidden" />
+                        </label>
+                    </div>
+                    <button
+                        type="button"
+                        id="copyBackupBtn"
+                        class="w-full py-2 px-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-600 hover:bg-slate-50 flex items-center justify-center gap-1.5 transition"
+                    >
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                        Copy Backup Text
+                    </button>
+                    <p id="backupStatus" class="text-[11px] text-emerald-600 hidden"></p>
+                </div>
+
+                <!-- Local Gemini API Key (Stored ONLY on this device) -->
+                <div class="pt-4 border-t border-slate-100 space-y-2">
+                    <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-teal-600"></i>
+                        Gemini AI API Key (This Device Only)
+                    </h3>
+                    <p class="text-xs text-slate-500">
+                        Saved only in this browser's localStorage — never uploaded to GitHub or Firebase.
+                    </p>
+                    <div class="flex gap-2">
+                        <input
+                            type="password"
+                            id="geminiApiKeyInput"
+                            placeholder="Paste AIzaSy... key"
+                            class="flex-1 px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        />
+                        <button
+                            type="button"
+                            id="saveGeminiKeyBtn"
+                            class="px-3.5 py-2 text-xs font-semibold bg-teal-600 text-white rounded-lg hover:bg-teal-700 transition"
+                        >
+                            Save
+                        </button>
+                    </div>
+                    <p id="geminiKeyStatus" class="text-[11px] hidden"></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== ASK AI ASSISTANT MODAL ==================== -->
+    <div id="aiModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg border border-slate-200">
+            <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+                <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="sparkles" class="w-4 h-4 text-teal-600"></i>
+                    Ask AI Assistant
+                </h2>
                 <button
                     type="button"
-                    id="pushLocalToCloudBtn"
-                    class="hidden mt-3 w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 transition shadow-sm"
+                    data-close-modal="aiModal"
+                    class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
                 >
-                    <i data-lucide="cloud-upload" class="w-4 h-4"></i>
-                    Sync Local Medicines to Cloud
+                    <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>
 
-            <!-- Manual Backup Section -->
-            <div class="mt-5">
-                <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                    <i data-lucide="file-text" class="w-4 h-4 text-slate-500"></i>
-                    Manual Backup (Export / Import)
-                </h3>
-                <p class="text-xs text-slate-500 mt-1 mb-3">
-                    Download a backup file to send via WhatsApp, or import a file from a family member.
-                </p>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button type="button" id="exportBtn" class="py-2.5 px-3 rounded-xl border border-teal-200 text-teal-700 hover:bg-teal-50 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
-                        <i data-lucide="download" class="w-4 h-4"></i> Export
-                    </button>
-                    <label class="py-2.5 px-3 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition">
-                        <i data-lucide="upload" class="w-4 h-4"></i> Import
-                        <input type="file" id="importInput" accept=".json" class="hidden">
-                    </label>
-                </div>
-                <button type="button" id="copyBackupBtn" class="mt-2.5 w-full py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
-                    <i data-lucide="copy" class="w-4 h-4"></i> Copy Backup Text (for WhatsApp / Notes)
-                </button>
-            </div>
-
-            <!-- Local Gemini API Key (Stored ONLY on this device) -->
-            <div class="mt-5 pt-4 border-t border-slate-100">
-                <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
-                    <i data-lucide="sparkles" class="w-4 h-4 text-teal-600"></i>
-                    Gemini AI API Key (This Device Only)
-                </h3>
-                <p class="text-xs text-slate-500 mt-1 mb-2.5">
-                    Saved only in this browser's localStorage — never uploaded to GitHub or Firebase.
+            <div class="modal-body p-5 space-y-4">
+                <p class="text-xs text-slate-500">
+                    Ask what you have in your kit (e.g., <em>"What do I have for acidity?"</em> or <em>"Which medicines are expiring soon?"</em>).
                 </p>
                 <div class="flex gap-2">
                     <input
-                        type="password"
-                        id="geminiApiKeyInput"
-                        placeholder="Paste AIzaSy... key"
-                        class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                        type="text"
+                        id="aiQuestionInput"
+                        placeholder="Ask about your medicine kit..."
+                        class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                     />
                     <button
                         type="button"
-                        id="saveGeminiKeyBtn"
-                        class="px-4 py-2 text-xs font-semibold bg-teal-600 text-white rounded-xl hover:bg-teal-700 transition"
+                        id="askAiSubmitBtn"
+                        class="px-4 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 transition"
                     >
-                        Save
+                        Ask
                     </button>
                 </div>
-                <p id="geminiKeyStatus" class="text-[11px] text-emerald-600 mt-1.5 hidden"></p>
+                <div id="aiAnswerBox" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700 whitespace-pre-wrap leading-relaxed"></div>
             </div>
         </div>
     </div>
 
-    <!-- Ask AI Assistant Modal -->
-    <div id="aiModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" aria-modal="true" role="dialog">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[85vh] flex flex-col border border-slate-200 overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
-                        <i data-lucide="sparkles" class="w-4 h-4"></i>
-                    </div>
-                    <div>
-                        <h2 class="text-base font-bold text-slate-900">Ask AI Assistant</h2>
-                        <p class="text-[11px] text-slate-500">Uses your saved family medicine kit for context</p>
-                    </div>
-                </div>
-                <button type="button" id="closeAiModalBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
-            </div>
-
-            <div id="aiChatHistory" class="flex-1 overflow-y-auto p-4 space-y-3 bg-slate-50/60 min-h-[220px]">
-                <div class="bg-white border border-slate-200 rounded-2xl p-3 text-xs sm:text-sm text-slate-700 shadow-sm">
-                    Hi! Ask me anything about the medicines currently in your kit (e.g., <em>"What do we have for acidity or fever?"</em> or <em>"Which medicines are expiring soon?"</em>).
-                </div>
-            </div>
-
-            <form id="aiChatForm" class="p-3 bg-white border-t border-slate-100 flex gap-2">
-                <input
-                    type="text"
-                    id="aiChatInput"
-                    placeholder="Ask a question..."
-                    required
-                    class="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                />
-                <button type="submit" id="aiChatSendBtn" class="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition">
-                    Ask
-                </button>
-            </form>
-        </div>
-    </div>
-
-    <!-- Delete Confirmation Modal (No native confirm()) -->
-    <div id="confirmModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 modal-backdrop" aria-modal="true" role="dialog">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-sm p-5 border border-slate-200">
-            <h3 class="text-base font-bold text-slate-900">Delete Medicine?</h3>
-            <p id="confirmMessage" class="text-xs sm:text-sm text-slate-600 mt-1.5">Are you sure you want to remove this item from the family kit?</p>
-            <div class="flex justify-end gap-2 mt-5">
-                <button type="button" id="cancelDeleteBtn" class="px-4 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-50">Cancel</button>
-                <button type="button" id="confirmDeleteBtn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold">Delete</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Toast Notification -->
-    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg"></div>
-
-    <!-- Firebase Cloud Sync Module -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-        // Helper: update header Sync button visually without relying on Lucide <i> replacement
-        function setHeaderSyncUI(connected) {
-            const btn = document.getElementById('openSyncBtn');
-            const icon = document.getElementById('syncStatusIcon');
-            if (!btn || !icon) return;
-
-            if (connected) {
-                btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs sm:text-sm font-medium text-emerald-700 transition shadow-sm';
-                icon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-emerald-600"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`;
-            } else {
-                btn.className = 'flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs sm:text-sm font-medium text-slate-700 transition shadow-sm';
-                icon.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-slate-400"><path d="m2 2 20 20"/><path d="M5.782 5.782A7 7 0 0 0 9 19h8.5a4.5 4.5 0 0 0 1.307-.193"/><path d="M21.532 16.5A4.5 4.5 0 0 0 17.5 10h-1.79A7.008 7.008 0 0 0 10 5.07"/></svg>`;
-            }
-        }
-
-        // Cloud Sync Controller (Exposed on window for main script)
-        window.HomeMedCloud = {
-            enabled: false,
-            db: null,
-            user: null,
-            appId: typeof __app_id !== 'undefined' ? __app_id : 'homemed-tracker',
-            unsubscribe: null,
-
-            async init() {
-                const badge = document.getElementById('cloudStatusBadge');
-                const desc = document.getElementById('cloudStatusDesc');
-                const pushBtn = document.getElementById('pushLocalToCloudBtn');
-
-                try {
-                    // Reads from external config.js (window.FIREBASE_CONFIG) or Canvas environment
-                    const firebaseConfig =
-                        window.FIREBASE_CONFIG ||
-                        (typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null);
-
-                    if (!firebaseConfig || !firebaseConfig.apiKey || String(firebaseConfig.apiKey).includes('PASTE_YOUR_')) {
-                        setHeaderSyncUI(false);
-                        if (badge) {
-                            badge.textContent = 'Local Mode';
-                            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700';
-                        }
-                        if (desc) {
-                            desc.textContent = 'Create config.js with your Firebase keys to enable live sync across family devices.';
-                        }
-                        return;
-                    }
-
-                    const app = initializeApp(firebaseConfig);
-                    this.db = getFirestore(app);
-                    const auth = getAuth(app);
-
-                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                        const cred = await signInWithCustomToken(auth, __initial_auth_token);
-                        this.user = cred.user;
-                    } else {
-                        const cred = await signInAnonymously(auth);
-                        this.user = cred.user;
-                    }
-
-                    this.enabled = true;
-                    setHeaderSyncUI(true);
-
-                    if (badge) {
-                        badge.textContent = 'Live Connected';
-                        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700';
-                    }
-                    if (desc) {
-                        desc.textContent = 'Changes sync in real time with anyone using this shared app link.';
-                    }
-                    if (pushBtn) {
-                        pushBtn.classList.remove('hidden');
-                    }
-
-                    this.listen();
-                } catch (err) {
-                    console.warn('Cloud sync unavailable:', err);
-                    setHeaderSyncUI(false);
-                    if (badge) {
-                        badge.textContent = 'Offline / Error';
-                        badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-rose-100 text-rose-700';
-                    }
-                    if (desc) {
-                        desc.textContent = 'Could not connect to Firebase. Check Authentication (Anonymous) and Firestore rules.';
-                    }
-                }
-            },
-
-            getCollectionRef() {
-                return collection(this.db, 'artifacts', this.appId, 'public', 'data', 'medicines');
-            },
-
-            listen() {
-                if (!this.enabled || !this.user) return;
-                this.unsubscribe = onSnapshot(
-                    this.getCollectionRef(),
-                    (snapshot) => {
-                        const cloudMeds = [];
-                        snapshot.forEach((docSnap) => {
-                            cloudMeds.push({ id: docSnap.id, ...docSnap.data() });
-                        });
-                        // Always sync — even when empty — so deleting all meds clears every device
-                        if (typeof window.onCloudMedsUpdated === 'function') {
-                            window.onCloudMedsUpdated(cloudMeds);
-                        }
-                    },
-                    (error) => {
-                        console.warn('Cloud sync listener error:', error);
-                    }
-                );
-            },
-
-            async saveMed(med) {
-                if (!this.enabled || !this.user) return;
-                const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'medicines', med.id);
-                await setDoc(docRef, med);
-            },
-
-            async deleteMed(id) {
-                if (!this.enabled || !this.user) return;
-                const docRef = doc(this.db, 'artifacts', this.appId, 'public', 'data', 'medicines', id);
-                await deleteDoc(docRef);
-            },
-
-            async pushAll(meds) {
-                if (!this.enabled || !this.user) return;
-                for (const med of meds) {
-                    await this.saveMed(med);
-                }
-            }
-        };
-
-        window.addEventListener('DOMContentLoaded', () => {
-            window.HomeMedCloud.init();
-        });
-    </script>
-
-    <!-- Main Application Script -->
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
     <script>
-        const STORAGE_KEY = 'homemed_tracker_medicines_v1';
+        const STORAGE_KEY = 'homemed_medicines_v1';
         const GEMINI_KEY_STORAGE = 'homemed_gemini_api_key';
+        const FIRESTORE_COLLECTION_PATH = 'artifacts/homemed-tracker/public/data/medicines';
 
         let medicines = [];
-        let pendingDeleteId = null;
+        let currentStatusFilter = 'all';
+        let _allowDuplicateSave = false;
+        let _resolvedGeminiModel = null;
 
-        // Read saved Gemini API key from this device's localStorage
-        function getGeminiApiKey() {
-            return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
+        // Firebase state
+        let db = null;
+        let firebaseConnected = false;
+        let unsubscribeCloud = null;
+
+        // ---------- Utility Helpers ----------
+        function escapeHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
         }
 
-        // Toast helper
-        let toastTimer = null;
-        function showToast(msg) {
-            const el = document.getElementById('toast');
-            el.textContent = msg;
-            el.classList.remove('hidden');
-            clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+        function generateId() {
+            return 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
         }
 
-        // Load local cache
+        function formatDisplayDate(isoDate) {
+            if (!isoDate) return 'N/A';
+            const parts = String(isoDate).split('-');
+            if (parts.length !== 3) return isoDate;
+            return `${parts[2]}/${parts[1]}/${parts[0]}`;
+        }
+
+        function getMedStatus(med) {
+            const qty = Number(med.quantity ?? 0);
+            const lowAlert = Number(med.lowAlert ?? 2);
+            const isLow = qty <= lowAlert;
+
+            if (!med.expiryDate) {
+                return { expiryState: 'good', isLow };
+            }
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const exp = new Date(med.expiryDate + 'T00:00:00');
+            const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
+
+            let expiryState = 'good';
+            if (diffDays < 0) expiryState = 'expired';
+            else if (diffDays <= 60) expiryState = 'expiring';
+
+            return { expiryState, isLow, diffDays };
+        }
+
+        function saveLocal() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
+        }
+
         function loadLocal() {
             try {
                 const raw = localStorage.getItem(STORAGE_KEY);
                 medicines = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(medicines)) medicines = [];
             } catch {
                 medicines = [];
             }
         }
 
-        function saveLocal() {
-            try {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(medicines));
-            } catch (e) {
-                console.warn('localStorage save failed:', e);
-            }
+        function getGeminiApiKey() {
+            return (localStorage.getItem(GEMINI_KEY_STORAGE) || '').trim();
         }
 
-        // Called by Firebase listener whenever cloud data changes
-        window.onCloudMedsUpdated = function (cloudMeds) {
-            medicines = Array.isArray(cloudMeds) ? cloudMeds : [];
-            saveLocal();
-            render();
-        };
+        // ---------- Firebase Cloud Sync ----------
+        function setSyncUI(connected, message) {
+            firebaseConnected = connected;
+            const iconWrap = document.getElementById('syncStatusIcon');
+            const label = document.getElementById('syncStatusLabel');
+            const btn = document.getElementById('openSyncBtn');
+            const badge = document.getElementById('syncModalBadge');
+            const desc = document.getElementById('syncModalDesc');
+            const pushBtn = document.getElementById('pushLocalToCloudBtn');
 
-        // Date / Status helpers
-        function getExpiryStatus(expiryDateStr) {
-            if (!expiryDateStr) return 'ok';
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-            const exp = new Date(expiryDateStr + 'T00:00:00');
-            const diffDays = Math.ceil((exp - today) / (1000 * 60 * 60 * 24));
-            if (diffDays < 0) return 'expired';
-            if (diffDays <= 60) return 'expiring';
-            return 'ok';
-        }
-
-        function formatDate(dateStr) {
-            if (!dateStr) return '—';
-            const d = new Date(dateStr + 'T00:00:00');
-            return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-        }
-
-        function escapeHtml(str) {
-            return String(str || '')
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;')
-                .replace(/"/g, '&quot;');
-        }
-
-        // Render Stats & Medicine Cards
-        function render() {
-            const totalEl = document.getElementById('statTotal');
-            const expiringEl = document.getElementById('statExpiring');
-            const expiredEl = document.getElementById('statExpired');
-            const lowEl = document.getElementById('statLow');
-            const grid = document.getElementById('medGrid');
-            const empty = document.getElementById('emptyState');
-
-            let expiringCount = 0;
-            let expiredCount = 0;
-            let lowCount = 0;
-
-            medicines.forEach((m) => {
-                const st = getExpiryStatus(m.expiryDate);
-                if (st === 'expired') expiredCount++;
-                else if (st === 'expiring') expiringCount++;
-                if (Number(m.quantity) <= Number(m.lowAlert ?? 2)) lowCount++;
-            });
-
-            totalEl.textContent = medicines.length;
-            expiringEl.textContent = expiringCount;
-            expiredEl.textContent = expiredCount;
-            lowEl.textContent = lowCount;
-
-            const query = (document.getElementById('searchInput').value || '').toLowerCase().trim();
-            const cat = document.getElementById('categoryFilter').value;
-
-            const filtered = medicines
-                .filter((m) => {
-                    const matchesCat = cat === 'All' || m.category === cat;
-                    const haystack = `${m.name} ${m.ingredient} ${m.category} ${m.notes} ${m.location}`.toLowerCase();
-                    return matchesCat && (!query || haystack.includes(query));
-                })
-                .sort((a, b) => (a.expiryDate || '').localeCompare(b.expiryDate || ''));
-
-            if (filtered.length === 0) {
-                grid.innerHTML = '';
-                empty.classList.remove('hidden');
-                if (window.lucide) lucide.createIcons();
-                return;
-            }
-
-            empty.classList.add('hidden');
-            grid.innerHTML = filtered.map((m) => {
-                const st = getExpiryStatus(m.expiryDate);
-                const isLow = Number(m.quantity) <= Number(m.lowAlert ?? 2);
-
-                let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">Good</span>`;
-                if (st === 'expired') {
-                    statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">Expired</span>`;
-                } else if (st === 'expiring') {
-                    statusBadge = `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Expiring Soon</span>`;
+            if (connected) {
+                if (iconWrap) iconWrap.innerHTML = '<i data-lucide="cloud" class="w-4 h-4 text-emerald-600"></i>';
+                if (label) label.textContent = 'Sync';
+                if (btn) btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-300 bg-emerald-50 text-emerald-700 text-xs sm:text-sm font-semibold hover:bg-emerald-100 transition';
+                if (badge) {
+                    badge.textContent = 'Live Connected';
+                    badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-700';
                 }
-
-                const lowBadge = isLow
-                    ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-50 text-purple-700 border border-purple-200">Low Stock</span>`
-                    : '';
-
-                return `
-                    <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm hover:shadow-md transition p-4 flex flex-col justify-between gap-3">
-                        <div>
-                            <div class="flex items-start justify-between gap-2">
-                                <div class="min-w-0">
-                                    <span class="text-[10px] uppercase tracking-wider font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md">${escapeHtml(m.category || 'Other')}</span>
-                                    <h3 class="text-base font-bold text-slate-900 mt-1.5 leading-snug break-words">${escapeHtml(m.name)}</h3>
-                                    ${m.ingredient ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHtml(m.ingredient)}</p>` : ''}
-                                </div>
-                                <div class="flex flex-col items-end gap-1 shrink-0">
-                                    ${statusBadge}
-                                    ${lowBadge}
-                                </div>
-                            </div>
-
-                            <div class="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs">
-                                <div>
-                                    <span class="text-slate-400 block">Quantity</span>
-                                    <span class="font-semibold text-slate-800">${escapeHtml(m.quantity)} ${escapeHtml(m.unit || 'units')}</span>
-                                </div>
-                                <div>
-                                    <span class="text-slate-400 block">Expiry</span>
-                                    <span class="font-semibold ${st === 'expired' ? 'text-rose-600' : st === 'expiring' ? 'text-amber-600' : 'text-slate-800'}">${formatDate(m.expiryDate)}</span>
-                                </div>
-                                ${m.form ? `<div><span class="text-slate-400 block">Form</span><span class="font-medium text-slate-700">${escapeHtml(m.form)}</span></div>` : ''}
-                                ${m.location ? `<div><span class="text-slate-400 block">Location</span><span class="font-medium text-slate-700">${escapeHtml(m.location)}</span></div>` : ''}
-                            </div>
-
-                            ${m.notes ? `<p class="mt-2.5 text-xs text-slate-600 bg-slate-50 rounded-xl p-2.5 border border-slate-100">${escapeHtml(m.notes)}</p>` : ''}
-                        </div>
-
-                        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-                            <div class="flex items-center gap-1">
-                                <button type="button" data-action="dec" data-id="${escapeHtml(m.id)}" class="w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center font-bold text-sm transition" title="Decrease quantity">−</button>
-                                <button type="button" data-action="inc" data-id="${escapeHtml(m.id)}" class="w-8 h-8 rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 flex items-center justify-center font-bold text-sm transition" title="Increase quantity">+</button>
-                            </div>
-                            <div class="flex items-center gap-1.5">
-                                <button type="button" data-action="edit" data-id="${escapeHtml(m.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-600 hover:bg-slate-100 transition">Edit</button>
-                                <button type="button" data-action="delete" data-id="${escapeHtml(m.id)}" class="px-2.5 py-1.5 rounded-lg text-xs font-medium text-rose-600 hover:bg-rose-50 transition">Delete</button>
-                            </div>
-                        </div>
-                    </article>
-                `;
-            }).join('');
-
+                if (desc) desc.textContent = message || 'Real-time family sync is active. Every add, edit, or delete updates across all devices.';
+                if (pushBtn) pushBtn.classList.remove('hidden');
+            } else {
+                if (iconWrap) iconWrap.innerHTML = '<i data-lucide="cloud-off" class="w-4 h-4 text-slate-400"></i>';
+                if (label) label.textContent = 'Sync';
+                if (btn) btn.className = 'inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs sm:text-sm font-medium hover:bg-slate-50 transition';
+                if (badge) {
+                    badge.textContent = 'Local Only';
+                    badge.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-200 text-slate-700';
+                }
+                if (desc) desc.textContent = message || 'Data is saved locally in this browser. Add your Firebase config in config.js for live family sync.';
+                if (pushBtn) pushBtn.classList.add('hidden');
+            }
             if (window.lucide) lucide.createIcons();
         }
 
-        // Modal helpers
-        function openModal(id) {
-            const el = document.getElementById(id);
-            el.classList.remove('hidden');
-            el.classList.add('flex');
-        }
-        function closeModal(id) {
-            const el = document.getElementById(id);
-            el.classList.add('hidden');
-            el.classList.remove('flex');
+        async function initFirebase() {
+            const cfg = window.FIREBASE_CONFIG;
+            if (!cfg || !cfg.apiKey || String(cfg.apiKey).includes('PASTE_YOUR')) {
+                setSyncUI(false);
+                return;
+            }
+            try {
+                if (!firebase.apps.length) {
+                    firebase.initializeApp(cfg);
+                }
+                const auth = firebase.auth();
+                await auth.signInAnonymously();
+                db = firebase.firestore();
+                setSyncUI(true);
+
+                // Real-time listener (handles empty-cloud sync properly)
+                if (unsubscribeCloud) unsubscribeCloud();
+                unsubscribeCloud = db.collection(FIRESTORE_COLLECTION_PATH).onSnapshot(
+                    (snapshot) => {
+                        const cloudList = [];
+                        snapshot.forEach((doc) => {
+                            cloudList.push({ id: doc.id, ...doc.data() });
+                        });
+                        medicines = cloudList;
+                        saveLocal();
+                        renderAll();
+                    },
+                    (err) => {
+                        console.error('Firestore listener error:', err);
+                        setSyncUI(false, 'Cloud sync error. Using local data.');
+                    }
+                );
+            } catch (err) {
+                console.error('Firebase init error:', err);
+                setSyncUI(false, 'Could not connect to Firebase. Check config.js.');
+            }
         }
 
-        // Cache the working Gemini model discovered for this user's API key
-        let _resolvedGeminiModel = null;
+        async function upsertMedicine(med) {
+            const idx = medicines.findIndex((m) => m.id === med.id);
+            if (idx >= 0) medicines[idx] = med;
+            else medicines.unshift(med);
+            saveLocal();
+            renderAll();
 
+            if (firebaseConnected && db) {
+                try {
+                    const { id, ...data } = med;
+                    await db.collection(FIRESTORE_COLLECTION_PATH).doc(id).set(data);
+                } catch (err) {
+                    console.error('Cloud save error:', err);
+                }
+            }
+        }
+
+        async function removeMedicineById(id) {
+            medicines = medicines.filter((m) => m.id !== id);
+            saveLocal();
+            renderAll();
+
+            if (firebaseConnected && db) {
+                try {
+                    await db.collection(FIRESTORE_COLLECTION_PATH).doc(id).delete();
+                } catch (err) {
+                    console.error('Cloud delete error:', err);
+                }
+            }
+        }
+
+        // ---------- Gemini AI Helper (Auto Model Discovery) ----------
         async function getAvailableGeminiModel(apiKey) {
             if (_resolvedGeminiModel) return _resolvedGeminiModel;
 
-            // Query Gemini API for the exact models enabled on this API key
             const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`;
             const res = await fetch(listUrl);
-            if (!res.ok) {
-                throw new Error('API_ERROR_' + res.status);
-            }
+            if (!res.ok) throw new Error('API_ERROR_' + res.status);
+
             const data = await res.json();
             const supported = (data.models || []).filter(
                 (m) => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent')
             );
 
-            // Prefer any Flash model, otherwise fall back to the first supported Gemini model
             const preferred =
                 supported.find((m) => m.name.toLowerCase().includes('flash') && !m.name.toLowerCase().includes('image') && !m.name.toLowerCase().includes('tts')) ||
                 supported.find((m) => m.name.toLowerCase().includes('gemini')) ||
                 supported[0];
 
-            if (!preferred) {
-                throw new Error('NO_MODEL_AVAILABLE');
-            }
-            // m.name is like "models/gemini-..."
+            if (!preferred) throw new Error('NO_MODEL_AVAILABLE');
             _resolvedGeminiModel = preferred.name.replace(/^models\//, '');
             return _resolvedGeminiModel;
         }
 
-        // Gemini AI Call helper (auto-discovers a working model for your API key)
         async function callGemini(prompt, expectJson = false) {
             const apiKey = getGeminiApiKey();
-            if (!apiKey) {
-                throw new Error('NO_API_KEY');
-            }
+            if (!apiKey) throw new Error('NO_API_KEY');
 
             const model = await getAvailableGeminiModel(apiKey);
             const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            const body = {
-                contents: [{ parts: [{ text: prompt }] }]
-            };
-            if (expectJson) {
-                body.generationConfig = { responseMimeType: 'application/json' };
-            }
+            const body = { contents: [{ parts: [{ text: prompt }] }] };
+            if (expectJson) body.generationConfig = { responseMimeType: 'application/json' };
 
             const res = await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body)
             });
-
             if (!res.ok) {
                 const errText = await res.text().catch(() => '');
                 console.error('Gemini API error:', res.status, model, errText);
@@ -853,286 +853,624 @@
             }
             return text;
         }
-        
-        // Wire up UI on DOMContentLoaded
-        document.addEventListener('DOMContentLoaded', () => {
-            loadLocal();
-            render();
-            if (window.lucide) lucide.createIcons();
 
-            // Pre-fill saved Gemini key input
-            const keyInput = document.getElementById('geminiApiKeyInput');
-            const saveKeyBtn = document.getElementById('saveGeminiKeyBtn');
-            const keyStatus = document.getElementById('geminiKeyStatus');
-            if (keyInput) keyInput.value = getGeminiApiKey();
+        function resizeImageToBase64(file, maxDim = 1024) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = reject;
+                reader.onload = () => {
+                    const img = new Image();
+                    img.onerror = reject;
+                    img.onload = () => {
+                        let { width, height } = img;
+                        if (width > maxDim || height > maxDim) {
+                            const ratio = Math.min(maxDim / width, maxDim / height);
+                            width = Math.round(width * ratio);
+                            height = Math.round(height * ratio);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        canvas.getContext('2d').drawImage(img, 0, 0, width, height);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                        resolve({ base64: dataUrl.split(',')[1], mimeType: 'image/jpeg' });
+                    };
+                    img.src = reader.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
 
-            if (saveKeyBtn && keyInput && keyStatus) {
-                saveKeyBtn.addEventListener('click', () => {
-                    const val = keyInput.value.trim();
-                    if (val) {
-                        localStorage.setItem(GEMINI_KEY_STORAGE, val);
-                        keyStatus.textContent = 'API key saved on this device!';
-                        keyStatus.className = 'text-[11px] text-emerald-600 mt-1.5';
-                    } else {
-                        localStorage.removeItem(GEMINI_KEY_STORAGE);
-                        keyStatus.textContent = 'API key cleared from this device.';
-                        keyStatus.className = 'text-[11px] text-slate-500 mt-1.5';
-                    }
-                    keyStatus.classList.remove('hidden');
-                });
+        async function callGeminiWithImage(prompt, base64Data, mimeType) {
+            const apiKey = getGeminiApiKey();
+            if (!apiKey) throw new Error('NO_API_KEY');
+
+            const model = await getAvailableGeminiModel(apiKey);
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            const body = {
+                contents: [{
+                    parts: [
+                        { text: prompt },
+                        { inlineData: { mimeType, data: base64Data } }
+                    ]
+                }],
+                generationConfig: { responseMimeType: 'application/json' }
+            };
+
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            if (!res.ok) {
+                const errText = await res.text().catch(() => '');
+                console.error('Gemini Vision error:', res.status, model, errText);
+                throw new Error('API_ERROR_' + res.status);
             }
 
-            // Search & Filter
-            document.getElementById('searchInput').addEventListener('input', render);
-            document.getElementById('categoryFilter').addEventListener('change', render);
+            const data = await res.json();
+            let text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            text = text.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+            return JSON.parse(text);
+        }
 
-            // Header Buttons
-            document.getElementById('openAddBtn').addEventListener('click', () => {
-                document.getElementById('medForm').reset();
-                document.getElementById('medId').value = '';
-                document.getElementById('medQty').value = '1';
-                document.getElementById('medUnit').value = 'units';
-                document.getElementById('medLowAlert').value = '2';
-                document.getElementById('medModalTitle').textContent = 'Add New Medicine';
-                document.getElementById('aiAutoFillStatus').classList.add('hidden');
-                openModal('medModal');
+        // ---------- Batch-Aware Duplicate Check ----------
+        function findDuplicateBatch(medList, name, expiryDate, editingId = null) {
+            const cleanName = (name || '').trim().toLowerCase();
+            const cleanExpiry = (expiryDate || '').trim();
+            if (!cleanName) return { type: 'none', match: null };
+
+            const sameName = medList.filter(
+                (m) => m.id !== editingId && (m.name || '').trim().toLowerCase() === cleanName
+            );
+            if (sameName.length === 0) return { type: 'none', match: null };
+
+            const exactMatch = sameName.find((m) => (m.expiryDate || '').trim() === cleanExpiry);
+            if (exactMatch) return { type: 'exact', match: exactMatch };
+
+            return { type: 'different_expiry', match: sameName[0] };
+        }
+
+        // ---------- Rendering ----------
+        function updateDashboardStats() {
+            let expiring = 0;
+            let expired = 0;
+            let low = 0;
+
+            medicines.forEach((m) => {
+                const st = getMedStatus(m);
+                if (st.expiryState === 'expired') expired++;
+                else if (st.expiryState === 'expiring') expiring++;
+                if (st.isLow) low++;
             });
 
-            document.getElementById('openSyncBtn').addEventListener('click', () => {
-                if (keyInput) keyInput.value = getGeminiApiKey();
-                openModal('syncModal');
-            });
+            document.getElementById('statTotal').textContent = medicines.length;
+            document.getElementById('statExpiring').textContent = expiring;
+            document.getElementById('statExpired').textContent = expired;
+            document.getElementById('statLow').textContent = low;
 
-            document.getElementById('openAiBtn').addEventListener('click', () => openModal('aiModal'));
-
-            // Close Modals
-            document.getElementById('closeMedModalBtn').addEventListener('click', () => closeModal('medModal'));
-            document.getElementById('cancelMedBtn').addEventListener('click', () => closeModal('medModal'));
-            document.getElementById('closeSyncModalBtn').addEventListener('click', () => closeModal('syncModal'));
-            document.getElementById('closeAiModalBtn').addEventListener('click', () => closeModal('aiModal'));
-            document.getElementById('cancelDeleteBtn').addEventListener('click', () => closeModal('confirmModal'));
-
-            // AI Auto-Fill
-            document.getElementById('aiAutoFillBtn').addEventListener('click', async () => {
-                const name = document.getElementById('medName').value.trim();
-                const statusEl = document.getElementById('aiAutoFillStatus');
-                const btn = document.getElementById('aiAutoFillBtn');
-                const btnText = document.getElementById('aiAutoFillText');
-
-                if (!name) {
-                    statusEl.textContent = 'Please enter a medicine name first.';
-                    statusEl.className = 'text-xs text-amber-600 mt-1.5';
-                    return;
+            // Highlight active tile
+            document.querySelectorAll('.stat-tile').forEach((tile) => {
+                const f = tile.getAttribute('data-filter');
+                if (f === currentStatusFilter) {
+                    tile.classList.add('ring-2', 'ring-teal-500');
+                } else {
+                    tile.classList.remove('ring-2', 'ring-teal-500');
                 }
+            });
+        }
 
-                btn.disabled = true;
-                btnText.textContent = 'Fetching details...';
-                statusEl.classList.add('hidden');
+        function getFilteredMedicines() {
+            const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+            const cat = document.getElementById('categoryFilter').value;
+            const status = currentStatusFilter;
 
-                try {
-                    const prompt = `Return a JSON object with keys: ingredient (string), category (one of: "Pain Relief","Fever & Cold","Allergy","Digestion","First Aid","Vitamins","Prescription","Other"), form (one of: "Tablet","Capsule","Syrup / Liquid","Cream / Ointment","Drops","Spray / Inhaler","Sachet / Powder","Other"), notes (short 1-sentence general purpose/usage note). Medicine name: "${name}".`;
-                    const raw = await callGemini(prompt, true);
-                    const parsed = JSON.parse(raw);
+            return medicines
+                .filter((m) => {
+                    if (cat !== 'all' && m.category !== cat) return false;
+                    const st = getMedStatus(m);
+                    if (status === 'expired' && st.expiryState !== 'expired') return false;
+                    if (status === 'expiring' && st.expiryState !== 'expiring') return false;
+                    if (status === 'low' && !st.isLow) return false;
+                    if (status === 'good' && st.expiryState !== 'good') return false;
 
-                    if (parsed.ingredient) document.getElementById('medIngredient').value = parsed.ingredient;
-                    if (parsed.category) document.getElementById('medCategory').value = parsed.category;
-                    if (parsed.form) document.getElementById('medFormType').value = parsed.form;
-                    if (parsed.notes) document.getElementById('medNotes').value = parsed.notes;
-
-                    statusEl.textContent = 'Details auto-filled! Please verify before saving.';
-                    statusEl.className = 'text-xs text-emerald-600 mt-1.5';
-                } catch (err) {
-                    if (err.message === 'NO_API_KEY') {
-                        statusEl.textContent = 'No API key found. Open Sync → Gemini AI API Key to paste your free key for this device.';
-                    } else {
-                        statusEl.textContent = 'Could not auto-fill right now. Please enter details manually.';
+                    if (q) {
+                        const hay = `${m.name} ${m.ingredient} ${m.category} ${m.location} ${m.notes}`.toLowerCase();
+                        if (!hay.includes(q)) return false;
                     }
-                    statusEl.className = 'text-xs text-amber-700 mt-1.5';
-                } finally {
-                    btn.disabled = false;
-                    btnText.textContent = 'AI Auto-Fill';
+                    return true;
+                })
+                .sort((a, b) => (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31'));
+        }
+
+        function renderAll() {
+            updateDashboardStats();
+            const list = getFilteredMedicines();
+            const container = document.getElementById('medicineList');
+            const emptyState = document.getElementById('emptyState');
+            const countLabel = document.getElementById('visibleCountLabel');
+            const swipeHint = document.getElementById('swipeHint');
+
+            if (countLabel) countLabel.textContent = list.length ? `${list.length} item${list.length > 1 ? 's' : ''}` : '';
+            if (swipeHint) swipeHint.classList.toggle('hidden', list.length === 0);
+
+            if (list.length === 0) {
+                container.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                if (window.lucide) lucide.createIcons();
+                return;
+            }
+            emptyState.classList.add('hidden');
+
+            container.innerHTML = list.map((med) => {
+                const st = getMedStatus(med);
+                let expiryBadgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                let borderAccent = 'border-slate-200';
+                if (st.expiryState === 'expired') {
+                    expiryBadgeClass = 'bg-rose-100 text-rose-800 border border-rose-200';
+                    borderAccent = 'border-rose-200';
+                } else if (st.expiryState === 'expiring') {
+                    expiryBadgeClass = 'bg-amber-100 text-amber-800 border border-amber-200';
+                    borderAccent = 'border-amber-200';
                 }
+
+                return `
+                <article class="med-card bg-white rounded-2xl border ${borderAccent} shadow-sm p-4 flex flex-col justify-between gap-3">
+                    <!-- Focused Header: Highlighted Medicine Name + Prominent Expiry Date -->
+                    <div class="space-y-2">
+                        <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+                            <h3 class="med-card-title text-lg font-bold text-slate-900 leading-snug tracking-tight">
+                                ${escapeHtml(med.name)}
+                            </h3>
+                            <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${expiryBadgeClass}">
+                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
+                                Exp: ${escapeHtml(formatDisplayDate(med.expiryDate))}
+                            </span>
+                        </div>
+
+                        ${med.ingredient ? `<p class="text-xs font-medium text-slate-600">${escapeHtml(med.ingredient)}</p>` : ''}
+
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">${escapeHtml(med.category || 'Other')}</span>
+                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-medium">${escapeHtml(med.form || 'Tablet')}</span>
+                            ${st.isLow ? `<span class="px-2 py-0.5 rounded-md bg-purple-100 text-purple-700 font-semibold">Low Stock</span>` : ''}
+                        </div>
+
+                        ${med.location ? `
+                            <p class="text-xs text-slate-500 flex items-center gap-1">
+                                <i data-lucide="map-pin" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                <span class="truncate">${escapeHtml(med.location)}</span>
+                            </p>` : ''}
+
+                        ${med.notes ? `<p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">${escapeHtml(med.notes)}</p>` : ''}
+                    </div>
+
+                    <!-- Footer: Quick Quantity Adjuster + Icon-Only Edit/Delete -->
+                    <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                        <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl p-1">
+                            <button
+                                type="button"
+                                onclick="adjustQty('${med.id}', -1)"
+                                title="Decrease quantity"
+                                class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 flex items-center justify-center font-bold transition"
+                            >−</button>
+                            <span class="px-2 text-sm font-bold text-slate-900 min-w-[3.2rem] text-center">
+                                ${escapeHtml(med.quantity)} <span class="text-[11px] font-normal text-slate-500">${escapeHtml(med.unit || 'units')}</span>
+                            </span>
+                            <button
+                                type="button"
+                                onclick="adjustQty('${med.id}', 1)"
+                                title="Increase quantity"
+                                class="w-7 h-7 rounded-lg bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 flex items-center justify-center font-bold transition"
+                            >+</button>
+                        </div>
+
+                        <div class="flex items-center gap-1">
+                            <button
+                                type="button"
+                                onclick="openEditModal('${med.id}')"
+                                title="Edit Medicine"
+                                aria-label="Edit ${escapeHtml(med.name)}"
+                                class="p-2 rounded-lg text-slate-500 hover:text-teal-600 hover:bg-teal-50 transition"
+                            >
+                                <i data-lucide="pencil" class="w-4 h-4"></i>
+                            </button>
+                            <button
+                                type="button"
+                                onclick="deleteMedicine('${med.id}')"
+                                title="Delete Medicine"
+                                aria-label="Delete ${escapeHtml(med.name)}"
+                                class="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition"
+                            >
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </article>`;
+            }).join('');
+
+            if (window.lucide) lucide.createIcons();
+        }
+
+        // ---------- Modal Helpers (with Scroll-to-Top Fix) ----------
+        function resetMedModalScroll() {
+            const medForm = document.getElementById('medForm');
+            if (medForm) {
+                requestAnimationFrame(() => {
+                    medForm.scrollTop = 0;
+                });
+            }
+        }
+
+        function openAddModal() {
+            _allowDuplicateSave = false;
+            document.getElementById('medForm').reset();
+            document.getElementById('editingId').value = '';
+            document.getElementById('medQty').value = '1';
+            document.getElementById('medUnit').value = 'units';
+            document.getElementById('medLowAlert').value = '2';
+            document.getElementById('medModalTitle').textContent = 'Add New Medicine';
+            document.getElementById('duplicateNotice').classList.add('hidden');
+            document.getElementById('aiAutoFillStatus').classList.add('hidden');
+            document.getElementById('scanLabelStatus').classList.add('hidden');
+            document.getElementById('medModal').classList.remove('hidden');
+            resetMedModalScroll();
+        }
+
+        window.openEditModal = function (id) {
+            const med = medicines.find((m) => m.id === id);
+            if (!med) return;
+            _allowDuplicateSave = false;
+            document.getElementById('editingId').value = med.id;
+            document.getElementById('medName').value = med.name || '';
+            document.getElementById('medIngredient').value = med.ingredient || '';
+            document.getElementById('medCategory').value = med.category || 'Other';
+            document.getElementById('medFormType').value = med.form || 'Tablet';
+            document.getElementById('medQty').value = med.quantity ?? 1;
+            document.getElementById('medUnit').value = med.unit || 'units';
+            document.getElementById('medLowAlert').value = med.lowAlert ?? 2;
+            document.getElementById('medExpiry').value = med.expiryDate || '';
+            document.getElementById('medLocation').value = med.location || '';
+            document.getElementById('medNotes').value = med.notes || '';
+            document.getElementById('medModalTitle').textContent = 'Edit Medicine';
+            document.getElementById('duplicateNotice').classList.add('hidden');
+            document.getElementById('aiAutoFillStatus').classList.add('hidden');
+            document.getElementById('scanLabelStatus').classList.add('hidden');
+            document.getElementById('medModal').classList.remove('hidden');
+            resetMedModalScroll();
+        };
+
+        window.adjustQty = function (id, delta) {
+            const med = medicines.find((m) => m.id === id);
+            if (!med) return;
+            const nextQty = Math.max(0, Number(med.quantity ?? 0) + delta);
+            upsertMedicine({ ...med, quantity: nextQty });
+        };
+
+        window.deleteMedicine = function (id) {
+            const med = medicines.find((m) => m.id === id);
+            if (!med) return;
+            if (confirm(`Delete "${med.name}" (Exp: ${formatDisplayDate(med.expiryDate)})?`)) {
+                removeMedicineById(id);
+            }
+        };
+
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            if (el) el.classList.add('hidden');
+        }
+
+        // ---------- Event Wiring ----------
+        document.addEventListener('DOMContentLoaded', () => {
+            loadLocal();
+            renderAll();
+            initFirebase();
+
+            // Header buttons
+            document.getElementById('openAddBtn').addEventListener('click', openAddModal);
+            document.getElementById('openSyncBtn').addEventListener('click', () => {
+                document.getElementById('geminiApiKeyInput').value = getGeminiApiKey();
+                document.getElementById('geminiKeyStatus').classList.add('hidden');
+                document.getElementById('syncModal').classList.remove('hidden');
+            });
+            document.getElementById('openAiBtn').addEventListener('click', () => {
+                document.getElementById('aiModal').classList.remove('hidden');
             });
 
-            // Save Medicine Form
+            // Close modal buttons & backdrop click
+            document.querySelectorAll('[data-close-modal]').forEach((btn) => {
+                btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
+            });
+            ['medModal', 'syncModal', 'aiModal'].forEach((id) => {
+                const modal = document.getElementById(id);
+                modal.addEventListener('click', (e) => {
+                    if (e.target === modal) closeModal(id);
+                });
+            });
+
+            // Dashboard tile click filtering
+            document.querySelectorAll('.stat-tile').forEach((tile) => {
+                tile.addEventListener('click', () => {
+                    const filter = tile.getAttribute('data-filter') || 'all';
+                    currentStatusFilter = filter;
+                    document.getElementById('statusFilter').value = filter;
+                    renderAll();
+                    document.getElementById('medicineList').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                });
+            });
+
+            // Search & Filter controls
+            document.getElementById('searchInput').addEventListener('input', renderAll);
+            document.getElementById('categoryFilter').addEventListener('change', renderAll);
+            document.getElementById('statusFilter').addEventListener('change', (e) => {
+                currentStatusFilter = e.target.value;
+                renderAll();
+            });
+
+            // Save Medicine Form (with Batch-Aware Duplicate Check)
             document.getElementById('medForm').addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const existingId = document.getElementById('medId').value;
-                const med = {
-                    id: existingId || ('med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
+                const editingId = document.getElementById('editingId').value || null;
+                const newMed = {
+                    id: editingId || generateId(),
                     name: document.getElementById('medName').value.trim(),
                     ingredient: document.getElementById('medIngredient').value.trim(),
                     category: document.getElementById('medCategory').value,
                     form: document.getElementById('medFormType').value,
-                    quantity: Number(document.getElementById('medQty').value) || 0,
+                    quantity: Math.max(0, Number(document.getElementById('medQty').value) || 0),
                     unit: document.getElementById('medUnit').value.trim() || 'units',
-                    lowAlert: Number(document.getElementById('medLowAlert').value) || 0,
+                    lowAlert: Math.max(0, Number(document.getElementById('medLowAlert').value) || 0),
                     expiryDate: document.getElementById('medExpiry').value,
                     location: document.getElementById('medLocation').value.trim(),
-                    notes: document.getElementById('medNotes').value.trim(),
-                    updatedAt: new Date().toISOString()
+                    notes: document.getElementById('medNotes').value.trim()
                 };
 
-                const idx = medicines.findIndex((m) => m.id === med.id);
-                if (idx >= 0) medicines[idx] = med;
-                else medicines.push(med);
+                const notice = document.getElementById('duplicateNotice');
+                const noticeText = document.getElementById('duplicateNoticeText');
+                const noticeActions = document.getElementById('duplicateNoticeActions');
+                const mergeBtn = document.getElementById('mergeBatchBtn');
+                const separateBtn = document.getElementById('saveSeparateBtn');
 
-                saveLocal();
-                render();
+                if (!editingId && !_allowDuplicateSave) {
+                    const dup = findDuplicateBatch(medicines, newMed.name, newMed.expiryDate, editingId);
+                    if (dup.type === 'exact') {
+                        notice.className = 'rounded-xl border border-amber-200 bg-amber-50 text-amber-900 p-3 text-xs space-y-2';
+                        noticeText.textContent = `"${dup.match.name}" expiring on ${formatDisplayDate(dup.match.expiryDate)} is already in your kit (Qty: ${dup.match.quantity}). Add +${newMed.quantity} to that batch or save as a separate entry?`;
+                        noticeActions.classList.remove('hidden');
+
+                        mergeBtn.onclick = async () => {
+                            await upsertMedicine({
+                                ...dup.match,
+                                quantity: Number(dup.match.quantity || 0) + newMed.quantity
+                            });
+                            closeModal('medModal');
+                        };
+                        separateBtn.onclick = async () => {
+                            _allowDuplicateSave = true;
+                            await upsertMedicine(newMed);
+                            _allowDuplicateSave = false;
+                            closeModal('medModal');
+                        };
+                        return;
+                    } else if (dup.type === 'different_expiry') {
+                        // Save cleanly as its own batch/lot
+                        notice.className = 'rounded-xl border border-sky-200 bg-sky-50 text-sky-800 p-3 text-xs space-y-2';
+                        noticeText.textContent = `Heads up: "${dup.match.name}" already exists (expiring ${formatDisplayDate(dup.match.expiryDate)}). Saved this as a separate batch.`;
+                        noticeActions.classList.add('hidden');
+                    }
+                }
+
+                await upsertMedicine(newMed);
+                _allowDuplicateSave = false;
                 closeModal('medModal');
-                showToast(existingId ? 'Medicine updated' : 'Medicine added');
+            });
 
-                if (window.HomeMedCloud?.enabled) {
-                    try {
-                        await window.HomeMedCloud.saveMed(med);
-                    } catch (err) {
-                        console.warn('Cloud save error:', err);
-                    }
+            // AI Auto-Fill Button
+            document.getElementById('aiAutoFillBtn').addEventListener('click', async () => {
+                const name = document.getElementById('medName').value.trim();
+                const statusEl = document.getElementById('aiAutoFillStatus');
+                const btn = document.getElementById('aiAutoFillBtn');
+
+                if (!name) {
+                    statusEl.textContent = 'Please enter a medicine name first.';
+                    statusEl.className = 'text-[11px] text-amber-600';
+                    return;
+                }
+                if (!getGeminiApiKey()) {
+                    statusEl.textContent = 'No Gemini API key found. Add it inside Sync first.';
+                    statusEl.className = 'text-[11px] text-amber-600';
+                    return;
+                }
+
+                btn.disabled = true;
+                statusEl.textContent = 'Fetching details with Gemini AI...';
+                statusEl.className = 'text-[11px] text-teal-600';
+
+                try {
+                    const prompt = `Provide brief household medicine details for "${name}".
+Return ONLY valid JSON with these exact keys:
+{
+  "ingredient": "Active ingredient(s) and typical strength",
+  "category": "One of: Pain Relief, Cold & Flu, Allergy, First Aid, Digestive, Vitamins, Prescription, Other",
+  "form": "One of: Tablet, Capsule, Syrup, Drops, Cream/Ointment, Spray, Injection, Other",
+  "notes": "Short 1-sentence general usage note"
+}`;
+                    const raw = await callGemini(prompt, true);
+                    const data = JSON.parse(raw);
+
+                    if (data.ingredient) document.getElementById('medIngredient').value = data.ingredient;
+                    if (data.category) document.getElementById('medCategory').value = data.category;
+                    if (data.form) document.getElementById('medFormType').value = data.form;
+                    if (data.notes) document.getElementById('medNotes').value = data.notes;
+
+                    statusEl.textContent = 'Auto-filled! Please verify details and add the expiry date.';
+                    statusEl.className = 'text-[11px] text-emerald-600';
+                } catch (err) {
+                    console.error('AI Auto-Fill failed:', err);
+                    statusEl.textContent = 'Could not auto-fill right now. Please enter details manually.';
+                    statusEl.className = 'text-[11px] text-rose-600';
+                } finally {
+                    btn.disabled = false;
                 }
             });
 
-            // Card Actions (Event Delegation)
-            document.getElementById('medGrid').addEventListener('click', async (e) => {
-                const btn = e.target.closest('button[data-action]');
-                if (!btn) return;
-                const id = btn.dataset.id;
-                const action = btn.dataset.action;
-                const med = medicines.find((m) => m.id === id);
-                if (!med) return;
+            // Scan Medicine Strip / Label (Gemini Vision)
+            const scanBtn = document.getElementById('scanLabelBtn');
+            const scanInput = document.getElementById('scanLabelInput');
+            const scanStatus = document.getElementById('scanLabelStatus');
 
-                if (action === 'inc' || action === 'dec') {
-                    const nextQty = action === 'inc' ? Number(med.quantity) + 1 : Math.max(0, Number(med.quantity) - 1);
-                    med.quantity = nextQty;
-                    med.updatedAt = new Date().toISOString();
-                    saveLocal();
-                    render();
-                    if (window.HomeMedCloud?.enabled) {
-                        await window.HomeMedCloud.saveMed(med);
-                    }
-                } else if (action === 'edit') {
-                    document.getElementById('medId').value = med.id;
-                    document.getElementById('medName').value = med.name || '';
-                    document.getElementById('medIngredient').value = med.ingredient || '';
-                    document.getElementById('medCategory').value = med.category || 'Other';
-                    document.getElementById('medFormType').value = med.form || 'Tablet';
-                    document.getElementById('medQty').value = med.quantity ?? 0;
-                    document.getElementById('medUnit').value = med.unit || 'units';
-                    document.getElementById('medLowAlert').value = med.lowAlert ?? 2;
-                    document.getElementById('medExpiry').value = med.expiryDate || '';
-                    document.getElementById('medLocation').value = med.location || '';
-                    document.getElementById('medNotes').value = med.notes || '';
-                    document.getElementById('medModalTitle').textContent = 'Edit Medicine';
-                    document.getElementById('aiAutoFillStatus').classList.add('hidden');
-                    openModal('medModal');
-                } else if (action === 'delete') {
-                    pendingDeleteId = id;
-                    document.getElementById('confirmMessage').textContent = `Are you sure you want to delete "${med.name}"?`;
-                    openModal('confirmModal');
+            scanBtn.addEventListener('click', () => {
+                if (!getGeminiApiKey()) {
+                    scanStatus.textContent = 'Please save your Gemini API key in Sync first.';
+                    scanStatus.className = 'text-[11px] text-amber-600';
+                    return;
+                }
+                scanInput.value = '';
+                scanInput.click();
+            });
+
+            scanInput.addEventListener('change', async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+
+                scanBtn.disabled = true;
+                scanStatus.textContent = 'Reading medicine strip / label with AI...';
+                scanStatus.className = 'text-[11px] text-teal-600';
+
+                try {
+                    const { base64, mimeType } = await resizeImageToBase64(file);
+                    const prompt = `Extract medicine details from this medicine strip, box, or label photo.
+Return ONLY valid JSON with these exact keys (use "" if unreadable):
+{
+  "name": "Brand or medicine name with strength if shown",
+  "ingredient": "Active ingredient(s) and strength",
+  "category": "One of: Pain Relief, Cold & Flu, Allergy, First Aid, Digestive, Vitamins, Prescription, Other",
+  "form": "One of: Tablet, Capsule, Syrup, Drops, Cream/Ointment, Spray, Injection, Other",
+  "expiryDate": "Expiry date in YYYY-MM-DD format (if only MM/YYYY is printed, use the last day of that month)",
+  "notes": "Brief usage or dosage note if visible on label"
+}`;
+                    const result = await callGeminiWithImage(prompt, base64, mimeType);
+                    if (result.name) document.getElementById('medName').value = result.name;
+                    if (result.ingredient) document.getElementById('medIngredient').value = result.ingredient;
+                    if (result.category) document.getElementById('medCategory').value = result.category;
+                    if (result.form) document.getElementById('medFormType').value = result.form;
+                    if (result.expiryDate) document.getElementById('medExpiry').value = result.expiryDate;
+                    if (result.notes) document.getElementById('medNotes').value = result.notes;
+
+                    scanStatus.textContent = 'Scanned! Please double-check the expiry date & details before saving.';
+                    scanStatus.className = 'text-[11px] text-emerald-600';
+                } catch (err) {
+                    console.error('Scan failed:', err);
+                    scanStatus.textContent = 'Could not read label clearly. Try a closer, well-lit photo or enter manually.';
+                    scanStatus.className = 'text-[11px] text-rose-600';
+                } finally {
+                    scanBtn.disabled = false;
                 }
             });
 
-            // Confirm Delete
-            document.getElementById('confirmDeleteBtn').addEventListener('click', async () => {
-                if (!pendingDeleteId) return;
-                const idToDelete = pendingDeleteId;
-                pendingDeleteId = null;
-
-                medicines = medicines.filter((m) => m.id !== idToDelete);
-                saveLocal();
-                render();
-                closeModal('confirmModal');
-                showToast('Medicine deleted');
-
-                if (window.HomeMedCloud?.enabled) {
-                    try {
-                        await window.HomeMedCloud.deleteMed(idToDelete);
-                    } catch (err) {
-                        console.warn('Cloud delete error:', err);
-                    }
+            // Save Gemini API Key (Local Only)
+            document.getElementById('saveGeminiKeyBtn').addEventListener('click', () => {
+                const val = document.getElementById('geminiApiKeyInput').value.trim();
+                const statusEl = document.getElementById('geminiKeyStatus');
+                _resolvedGeminiModel = null; // re-discover model if key changed
+                if (val) {
+                    localStorage.setItem(GEMINI_KEY_STORAGE, val);
+                    statusEl.textContent = 'Saved on this device!';
+                    statusEl.className = 'text-[11px] text-emerald-600';
+                } else {
+                    localStorage.removeItem(GEMINI_KEY_STORAGE);
+                    statusEl.textContent = 'API key cleared from this device.';
+                    statusEl.className = 'text-[11px] text-slate-500';
                 }
             });
 
-            // Push Local to Cloud (One-time helper)
+            // Sync Local to Cloud button
             document.getElementById('pushLocalToCloudBtn').addEventListener('click', async () => {
-                if (!window.HomeMedCloud?.enabled) return;
-                await window.HomeMedCloud.pushAll(medicines);
-                showToast('All local medicines synced to cloud!');
+                if (!firebaseConnected || !db) return;
+                const batch = db.batch();
+                medicines.forEach((m) => {
+                    const { id, ...data } = m;
+                    batch.set(db.collection(FIRESTORE_COLLECTION_PATH).doc(id), data);
+                });
+                await batch.commit();
+                const statusEl = document.getElementById('backupStatus');
+                statusEl.textContent = `Synced ${medicines.length} medicine(s) to cloud!`;
+                statusEl.classList.remove('hidden');
             });
 
-            // Export Backup JSON
-            document.getElementById('exportBtn').addEventListener('click', () => {
-                const data = JSON.stringify(medicines, null, 2);
-                const blob = new Blob([data], { type: 'application/json' });
+            // Export JSON
+            document.getElementById('exportJsonBtn').addEventListener('click', () => {
+                const blob = new Blob([JSON.stringify(medicines, null, 2)], { type: 'application/json' });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
                 a.download = `homemed-backup-${new Date().toISOString().slice(0, 10)}.json`;
                 a.click();
                 URL.revokeObjectURL(url);
-                showToast('Backup exported');
             });
 
-            // Import Backup JSON
-            document.getElementById('importInput').addEventListener('change', async (e) => {
+            // Import JSON
+            document.getElementById('importJsonInput').addEventListener('change', async (e) => {
                 const file = e.target.files?.[0];
                 if (!file) return;
                 try {
                     const text = await file.text();
-                    const imported = JSON.parse(text);
-                    if (Array.isArray(imported)) {
-                        medicines = imported;
-                        saveLocal();
-                        render();
-                        if (window.HomeMedCloud?.enabled) {
-                            await window.HomeMedCloud.pushAll(medicines);
-                        }
-                        showToast(`Imported ${imported.length} medicines`);
+                    const parsed = JSON.parse(text);
+                    if (!Array.isArray(parsed)) throw new Error('Invalid format');
+                    for (const m of parsed) {
+                        await upsertMedicine({ ...m, id: m.id || generateId() });
                     }
+                    const statusEl = document.getElementById('backupStatus');
+                    statusEl.textContent = `Imported ${parsed.length} medicine(s)!`;
+                    statusEl.classList.remove('hidden');
                 } catch {
-                    showToast('Invalid backup file');
+                    alert('Invalid backup JSON file.');
                 }
                 e.target.value = '';
             });
 
             // Copy Backup Text
-            document.getElementById('copyBackupBtn').addEventListener('click', () => {
-                const text = JSON.stringify(medicines, null, 2);
-                const ta = document.createElement('textarea');
-                ta.value = text;
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-                showToast('Backup text copied!');
+            document.getElementById('copyBackupBtn').addEventListener('click', async () => {
+                const statusEl = document.getElementById('backupStatus');
+                try {
+                    await navigator.clipboard.writeText(JSON.stringify(medicines, null, 2));
+                    statusEl.textContent = 'Backup text copied to clipboard!';
+                    statusEl.classList.remove('hidden');
+                } catch {
+                    statusEl.textContent = 'Could not copy automatically. Use Export JSON.';
+                    statusEl.classList.remove('hidden');
+                }
             });
 
-            // Ask AI Assistant Chat
-            document.getElementById('aiChatForm').addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const input = document.getElementById('aiChatInput');
-                const history = document.getElementById('aiChatHistory');
-                const sendBtn = document.getElementById('aiChatSendBtn');
-                const q = input.value.trim();
+            // Ask AI Assistant
+            document.getElementById('askAiSubmitBtn').addEventListener('click', async () => {
+                const q = document.getElementById('aiQuestionInput').value.trim();
+                const box = document.getElementById('aiAnswerBox');
+                const btn = document.getElementById('askAiSubmitBtn');
                 if (!q) return;
 
-                history.insertAdjacentHTML('beforeend', `<div class="bg-teal-600 text-white rounded-2xl p-3 text-xs sm:text-sm ml-8 shadow-sm">${escapeHtml(q)}</div>`);
-                input.value = '';
-                history.scrollTop = history.scrollHeight;
-                sendBtn.disabled = true;
+                if (!getGeminiApiKey()) {
+                    box.textContent = 'Please add your Gemini API key inside Sync first.';
+                    box.classList.remove('hidden');
+                    return;
+                }
+
+                btn.disabled = true;
+                box.textContent = 'Thinking...';
+                box.classList.remove('hidden');
 
                 try {
-                    const kitSummary = medicines.map((m) => `${m.name} (${m.ingredient || 'n/a'}, qty: ${m.quantity} ${m.unit}, exp: ${m.expiryDate}, category: ${m.category})`).join('; ');
-                    const prompt = `You are a helpful, cautious home medicine kit assistant. Remind the user to consult a doctor/pharmacist when appropriate. Current medicines in kit: ${kitSummary || 'None'}. User question: ${q}`;
-                    const reply = await callGemini(prompt, false);
-                    history.insertAdjacentHTML('beforeend', `<div class="bg-white border border-slate-200 rounded-2xl p-3 text-xs sm:text-sm text-slate-700 mr-8 shadow-sm whitespace-pre-wrap">${escapeHtml(reply)}</div>`);
+                    const summary = medicines.map((m) =>
+                        `- ${m.name} (${m.ingredient || 'N/A'}), Qty: ${m.quantity} ${m.unit}, Exp: ${m.expiryDate}, Category: ${m.category}, Location: ${m.location || 'N/A'}, Notes: ${m.notes || 'N/A'}`
+                    ).join('\n');
+                    const prompt = `You are a helpful household medicine kit assistant. Based ONLY on this family's current medicine list, answer the user's question concisely and remind them to verify packaging / consult a doctor or pharmacist.\n\nCurrent kit:\n${summary || '(Empty)'}\n\nQuestion: ${q}`;
+                    const ans = await callGemini(prompt, false);
+                    box.textContent = ans;
                 } catch (err) {
-                    const msg = err.message === 'NO_API_KEY'
-                        ? 'Please add your free Gemini API key under Sync → Gemini AI API Key first.'
-                        : 'Could not reach Gemini right now. Please try again.';
-                    history.insertAdjacentHTML('beforeend', `<div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs sm:text-sm text-amber-800 mr-8">${escapeHtml(msg)}</div>`);
+                    console.error('Ask AI error:', err);
+                    box.textContent = 'Could not reach Gemini AI right now. Please check your API key in Sync.';
                 } finally {
-                    sendBtn.disabled = false;
-                    history.scrollTop = history.scrollHeight;
+                    btn.disabled = false;
                 }
             });
         });
