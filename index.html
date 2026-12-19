@@ -21,7 +21,8 @@
         /* Fix mobile browser address bar / bottom toolbar clipping on all modals */
         #medModal,
         #syncModal,
-        #aiModal {
+        #aiModal,
+        #deleteModal {
             padding: 0.75rem !important;
             align-items: center !important;
             justify-content: center !important;
@@ -29,9 +30,10 @@
 
         #medModal > div,
         #syncModal > div,
-        #aiModal > div {
+        #aiModal > div,
+        #deleteModal > div {
             max-height: 90dvh !important;
-            max-height: 90vh; /* fallback for older browsers */
+            max-height: 90vh;
             display: flex !important;
             flex-direction: column !important;
             overflow: hidden !important;
@@ -47,17 +49,15 @@
             min-height: 0 !important;
         }
 
-        /* Always show up/down spinner arrows on number inputs (Quantity, Low Alert) */
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-            opacity: 1 !important;
-            height: 1.75rem;
-            cursor: pointer;
+        /* Hide native number spinners since we now use real tap-friendly +/- stepper buttons */
+        input[type="number"].no-native-spin::-webkit-inner-spin-button,
+        input[type="number"].no-native-spin::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
         }
-
-        input[type="number"] {
-            -moz-appearance: number-input !important;
-            appearance: auto !important;
+        input[type="number"].no-native-spin {
+            -moz-appearance: textfield;
+            appearance: textfield;
         }
 
         /* Mobile left/right swipe carousel for medicine cards */
@@ -86,9 +86,17 @@
             }
 
             #medicineList .med-card-title {
-                font-size: 1.15rem !important;
-                font-weight: 800 !important;
+                font-size: 1.5rem !important;
+                font-weight: 900 !important;
+                line-height: 1.15 !important;
+                letter-spacing: -0.02em !important;
                 color: #0f172a !important;
+            }
+
+            #medicineList .med-expiry-banner {
+                font-size: 0.9rem !important;
+                font-weight: 800 !important;
+                padding: 0.5rem 0.75rem !important;
             }
         }
     </style>
@@ -114,7 +122,6 @@
             </div>
 
             <div class="flex items-center gap-2 shrink-0">
-                <!-- Sync Button (turns green when Firebase is connected) -->
                 <button
                     type="button"
                     id="openSyncBtn"
@@ -127,7 +134,6 @@
                     <span id="syncStatusLabel" class="hidden sm:inline">Sync</span>
                 </button>
 
-                <!-- Ask AI Button -->
                 <button
                     type="button"
                     id="openAiBtn"
@@ -138,7 +144,6 @@
                     <span class="hidden sm:inline">Ask AI</span>
                 </button>
 
-                <!-- Add Medicine Button -->
                 <button
                     type="button"
                     id="openAddBtn"
@@ -380,19 +385,33 @@
                     </div>
                 </div>
 
-                <!-- Quantity, Unit, Low Alert (with visible up/down arrows) -->
+                <!-- Quantity, Unit, Low Alert (Tap-Friendly Stepper Buttons for Mobile & Desktop) -->
                 <div class="grid grid-cols-3 gap-2.5">
                     <div>
                         <label for="medQty" class="block text-xs font-semibold text-slate-700 mb-1">Quantity *</label>
-                        <input
-                            type="number"
-                            id="medQty"
-                            min="0"
-                            step="1"
-                            required
-                            value="1"
-                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
+                        <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-teal-500">
+                            <button
+                                type="button"
+                                onclick="stepNumberInput('medQty', -1)"
+                                aria-label="Decrease quantity"
+                                class="w-8 h-10 bg-slate-50 text-slate-700 hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center font-bold text-base shrink-0 border-r border-slate-200"
+                            >−</button>
+                            <input
+                                type="number"
+                                id="medQty"
+                                min="0"
+                                step="1"
+                                required
+                                value="1"
+                                class="no-native-spin w-full min-w-0 h-10 text-center text-sm font-semibold focus:outline-none"
+                            />
+                            <button
+                                type="button"
+                                onclick="stepNumberInput('medQty', 1)"
+                                aria-label="Increase quantity"
+                                class="w-8 h-10 bg-slate-50 text-slate-700 hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center font-bold text-base shrink-0 border-l border-slate-200"
+                            >+</button>
+                        </div>
                     </div>
                     <div>
                         <label for="medUnit" class="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
@@ -401,19 +420,33 @@
                             id="medUnit"
                             value="units"
                             placeholder="tabs, ml"
-                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                            class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                         />
                     </div>
                     <div>
                         <label for="medLowAlert" class="block text-xs font-semibold text-slate-700 mb-1">Low Alert</label>
-                        <input
-                            type="number"
-                            id="medLowAlert"
-                            min="0"
-                            step="1"
-                            value="2"
-                            class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
-                        />
+                        <div class="flex items-center border border-slate-200 rounded-xl overflow-hidden bg-white focus-within:ring-2 focus-within:ring-teal-500">
+                            <button
+                                type="button"
+                                onclick="stepNumberInput('medLowAlert', -1)"
+                                aria-label="Decrease low alert"
+                                class="w-8 h-10 bg-slate-50 text-slate-700 hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center font-bold text-base shrink-0 border-r border-slate-200"
+                            >−</button>
+                            <input
+                                type="number"
+                                id="medLowAlert"
+                                min="0"
+                                step="1"
+                                value="2"
+                                class="no-native-spin w-full min-w-0 h-10 text-center text-sm font-semibold focus:outline-none"
+                            />
+                            <button
+                                type="button"
+                                onclick="stepNumberInput('medLowAlert', 1)"
+                                aria-label="Increase low alert"
+                                class="w-8 h-10 bg-slate-50 text-slate-700 hover:bg-slate-100 active:bg-slate-200 flex items-center justify-center font-bold text-base shrink-0 border-l border-slate-200"
+                            >+</button>
+                        </div>
                     </div>
                 </div>
 
@@ -471,24 +504,61 @@
                     </div>
                 </div>
 
-                <!-- Form Actions -->
-                <div class="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-100">
+                <!-- Icon-Only Cancel & Save Actions (Mobile & Laptop) -->
+                <div class="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
                     <button
                         type="button"
                         data-close-modal="medModal"
-                        class="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 transition"
+                        title="Cancel"
+                        aria-label="Cancel"
+                        class="w-12 h-11 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900 flex items-center justify-center transition"
                     >
-                        Cancel
+                        <i data-lucide="x" class="w-5 h-5"></i>
                     </button>
                     <button
                         type="submit"
                         id="saveMedBtn"
-                        class="px-5 py-2.5 rounded-xl bg-teal-600 text-white text-sm font-semibold hover:bg-teal-700 shadow-sm transition"
+                        title="Save Medicine"
+                        aria-label="Save Medicine"
+                        class="w-14 h-11 rounded-xl bg-teal-600 text-white hover:bg-teal-700 shadow-sm flex items-center justify-center transition"
                     >
-                        Save Medicine
+                        <i data-lucide="check" class="w-5 h-5"></i>
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- ==================== CUSTOM DELETE CONFIRMATION MODAL ==================== -->
+    <div id="deleteModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-3">
+        <div class="bg-white rounded-2xl shadow-xl w-full max-w-sm border border-slate-200 p-5 space-y-4">
+            <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                    <i data-lucide="trash-2" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                    <h2 class="text-base font-bold text-slate-900">Delete Medicine?</h2>
+                    <p id="deleteModalMessage" class="text-sm text-slate-600 mt-1 leading-relaxed">
+                        Are you sure you want to remove this medicine from your kit?
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button
+                    type="button"
+                    data-close-modal="deleteModal"
+                    class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-sm font-medium hover:bg-slate-50 transition"
+                >
+                    Cancel
+                </button>
+                <button
+                    type="button"
+                    id="confirmDeleteBtn"
+                    class="px-4 py-2 rounded-xl bg-rose-600 text-white text-sm font-semibold hover:bg-rose-700 shadow-sm transition"
+                >
+                    Delete
+                </button>
+            </div>
         </div>
     </div>
 
@@ -507,7 +577,6 @@
             </div>
 
             <div class="modal-body p-5 space-y-5">
-                <!-- Firebase Connection Status -->
                 <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-semibold text-slate-700">Cloud Sync Status</span>
@@ -525,7 +594,6 @@
                     </button>
                 </div>
 
-                <!-- Manual Backup (Export / Import / Copy) -->
                 <div class="space-y-2.5">
                     <h3 class="text-xs font-semibold text-slate-700 uppercase tracking-wide">Manual Backup</h3>
                     <div class="grid grid-cols-2 gap-2">
@@ -554,7 +622,6 @@
                     <p id="backupStatus" class="text-[11px] text-emerald-600 hidden"></p>
                 </div>
 
-                <!-- Local Gemini API Key (Stored ONLY on this device) -->
                 <div class="pt-4 border-t border-slate-100 space-y-2">
                     <h3 class="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
                         <i data-lucide="sparkles" class="w-4 h-4 text-teal-600"></i>
@@ -635,11 +702,21 @@
         let currentStatusFilter = 'all';
         let _allowDuplicateSave = false;
         let _resolvedGeminiModel = null;
+        let _pendingDeleteId = null;
 
         // Firebase state
         let db = null;
         let firebaseConnected = false;
         let unsubscribeCloud = null;
+
+        // Stepper button helper for Quantity / Low Alert
+        window.stepNumberInput = function (id, delta) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            const min = el.min !== '' ? Number(el.min) : 0;
+            const current = Number(el.value || 0);
+            el.value = Math.max(min, current + delta);
+        };
 
         // ---------- Utility Helpers ----------
         function escapeHtml(str) {
@@ -749,7 +826,6 @@
                 db = firebase.firestore();
                 setSyncUI(true);
 
-                // Real-time listener (handles empty-cloud sync properly)
                 if (unsubscribeCloud) unsubscribeCloud();
                 unsubscribeCloud = db.collection(FIRESTORE_COLLECTION_PATH).onSnapshot(
                     (snapshot) => {
@@ -949,7 +1025,6 @@
             document.getElementById('statExpired').textContent = expired;
             document.getElementById('statLow').textContent = low;
 
-            // Highlight active tile
             document.querySelectorAll('.stat-tile').forEach((tile) => {
                 const f = tile.getAttribute('data-filter');
                 if (f === currentStatusFilter) {
@@ -1004,27 +1079,35 @@
 
             container.innerHTML = list.map((med) => {
                 const st = getMedStatus(med);
-                let expiryBadgeClass = 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+                let expiryBannerClass = 'bg-emerald-50 text-emerald-800 border-emerald-200';
                 let borderAccent = 'border-slate-200';
+                let expiryLabel = 'EXPIRES';
+
                 if (st.expiryState === 'expired') {
-                    expiryBadgeClass = 'bg-rose-100 text-rose-800 border border-rose-200';
-                    borderAccent = 'border-rose-200';
+                    expiryBannerClass = 'bg-rose-100 text-rose-900 border-rose-300';
+                    borderAccent = 'border-rose-300';
+                    expiryLabel = 'EXPIRED';
                 } else if (st.expiryState === 'expiring') {
-                    expiryBadgeClass = 'bg-amber-100 text-amber-800 border border-amber-200';
-                    borderAccent = 'border-amber-200';
+                    expiryBannerClass = 'bg-amber-100 text-amber-900 border-amber-300';
+                    borderAccent = 'border-amber-300';
+                    expiryLabel = 'EXPIRING SOON';
                 }
 
                 return `
-                <article class="med-card bg-white rounded-2xl border ${borderAccent} shadow-sm p-4 flex flex-col justify-between gap-3">
-                    <!-- Focused Header: Highlighted Medicine Name + Prominent Expiry Date -->
-                    <div class="space-y-2">
-                        <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
-                            <h3 class="med-card-title text-lg font-bold text-slate-900 leading-snug tracking-tight">
-                                ${escapeHtml(med.name)}
-                            </h3>
-                            <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold ${expiryBadgeClass}">
-                                <i data-lucide="calendar" class="w-3.5 h-3.5"></i>
-                                Exp: ${escapeHtml(formatDisplayDate(med.expiryDate))}
+                <article class="med-card bg-white rounded-2xl border-2 ${borderAccent} shadow-sm p-4 sm:p-5 flex flex-col justify-between gap-3.5">
+                    <!-- High-Impact Tile Header: Bold Medicine Name + Full-Width Expiry Banner -->
+                    <div class="space-y-2.5">
+                        <h3 class="med-card-title text-xl sm:text-xl font-extrabold text-slate-900 leading-tight tracking-tight">
+                            ${escapeHtml(med.name)}
+                        </h3>
+
+                        <div class="med-expiry-banner w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl border ${expiryBannerClass}">
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider opacity-90">
+                                <i data-lucide="calendar" class="w-4 h-4"></i>
+                                ${expiryLabel}
+                            </span>
+                            <span class="text-sm sm:text-base font-extrabold tracking-tight">
+                                ${escapeHtml(formatDisplayDate(med.expiryDate))}
                             </span>
                         </div>
 
@@ -1147,12 +1230,17 @@
             upsertMedicine({ ...med, quantity: nextQty });
         };
 
+        // Custom Delete Confirmation Modal (replaces browser "mdhinge.github.io says" popup)
         window.deleteMedicine = function (id) {
             const med = medicines.find((m) => m.id === id);
             if (!med) return;
-            if (confirm(`Delete "${med.name}" (Exp: ${formatDisplayDate(med.expiryDate)})?`)) {
-                removeMedicineById(id);
+            _pendingDeleteId = id;
+            const msgEl = document.getElementById('deleteModalMessage');
+            if (msgEl) {
+                msgEl.innerHTML = `Remove <strong>${escapeHtml(med.name)}</strong> (Exp: ${escapeHtml(formatDisplayDate(med.expiryDate))}) from your kit?`;
             }
+            document.getElementById('deleteModal').classList.remove('hidden');
+            if (window.lucide) lucide.createIcons();
         };
 
         function closeModal(id) {
@@ -1166,7 +1254,6 @@
             renderAll();
             initFirebase();
 
-            // Header buttons
             document.getElementById('openAddBtn').addEventListener('click', openAddModal);
             document.getElementById('openSyncBtn').addEventListener('click', () => {
                 document.getElementById('geminiApiKeyInput').value = getGeminiApiKey();
@@ -1177,11 +1264,20 @@
                 document.getElementById('aiModal').classList.remove('hidden');
             });
 
+            // Confirm delete action
+            document.getElementById('confirmDeleteBtn').addEventListener('click', () => {
+                if (_pendingDeleteId) {
+                    removeMedicineById(_pendingDeleteId);
+                    _pendingDeleteId = null;
+                }
+                closeModal('deleteModal');
+            });
+
             // Close modal buttons & backdrop click
             document.querySelectorAll('[data-close-modal]').forEach((btn) => {
                 btn.addEventListener('click', () => closeModal(btn.getAttribute('data-close-modal')));
             });
-            ['medModal', 'syncModal', 'aiModal'].forEach((id) => {
+            ['medModal', 'syncModal', 'aiModal', 'deleteModal'].forEach((id) => {
                 const modal = document.getElementById(id);
                 modal.addEventListener('click', (e) => {
                     if (e.target === modal) closeModal(id);
@@ -1253,7 +1349,6 @@
                         };
                         return;
                     } else if (dup.type === 'different_expiry') {
-                        // Save cleanly as its own batch/lot
                         notice.className = 'rounded-xl border border-sky-200 bg-sky-50 text-sky-800 p-3 text-xs space-y-2';
                         noticeText.textContent = `Heads up: "${dup.match.name}" already exists (expiring ${formatDisplayDate(dup.match.expiryDate)}). Saved this as a separate batch.`;
                         noticeActions.classList.add('hidden');
@@ -1372,7 +1467,7 @@ Return ONLY valid JSON with these exact keys (use "" if unreadable):
             document.getElementById('saveGeminiKeyBtn').addEventListener('click', () => {
                 const val = document.getElementById('geminiApiKeyInput').value.trim();
                 const statusEl = document.getElementById('geminiKeyStatus');
-                _resolvedGeminiModel = null; // re-discover model if key changed
+                _resolvedGeminiModel = null;
                 if (val) {
                     localStorage.setItem(GEMINI_KEY_STORAGE, val);
                     statusEl.textContent = 'Saved on this device!';
