@@ -961,37 +961,58 @@
             const apiKey = getGeminiApiKey();
             if (!apiKey) throw new Error('NO_API_KEY');
         
-            const model = await getAvailableGeminiModel(apiKey);
-            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            // Get the primary model plus a fallback list in case one is temporarily busy (503)
+            const primaryModel = await getAvailableGeminiModel(apiKey);
+            const modelsToTry = [primaryModel, 'gemini-2.0-flash', 'gemini-1.5-flash']
+                .filter((m, idx, arr) => m && arr.indexOf(m) === idx);
         
-            const body = {
-                contents: [{
-                    parts: [
-                        { text: prompt },
-                        { inline_data: { mime_type: mimeType, data: base64Data } }
-                    ]
-                }]
-            };
+            let lastError = 'Scan failed';
         
-            const res = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
+            for (const model of modelsToTry) {
+                const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const body = {
+                    contents: [{
+                        parts: [
+                            { text: prompt },
+                            { inline_data: { mime_type: mimeType, data: base64Data } }
+                        ]
+                    }]
+                };
         
-            if (!res.ok) {
-                const errText = await res.text().catch(() => '');
-                console.error('Gemini Vision error:', res.status, model, errText);
-                throw new Error(`API ${res.status} (${model})`);
+                try {
+                    const res = await fetch(url, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(body)
+                    });
+        
+                    if (res.status === 503 || res.status === 429) {
+                        lastError = `API ${res.status} (${model}) — server busy, retrying...`;
+                        await new Promise((r) => setTimeout(r, 800));
+                        continue;
+                    }
+        
+                    if (!res.ok) {
+                        const errText = await res.text().catch(() => '');
+                        console.error('Gemini Vision error:', res.status, model, errText);
+                        lastError = `API ${res.status} (${model})`;
+                        continue;
+                    }
+        
+                    const data = await res.json();
+                    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+                    if (!jsonMatch) {
+                        lastError = 'Could not parse JSON from AI response';
+                        continue;
+                    }
+                    return JSON.parse(jsonMatch[0]);
+                } catch (err) {
+                    lastError = err.message || 'Network error';
+                }
             }
         
-            const data = await res.json();
-            const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-            const jsonMatch = rawText.match(/\{[\s\S]*\}/);
-            if (!jsonMatch) {
-                throw new Error('NO_JSON_IN_REPLY');
-            }
-            return JSON.parse(jsonMatch[0]);
+            throw new Error(lastError);
         }
 
         // ---------- Batch-Aware Duplicate Check ----------
@@ -1438,15 +1459,19 @@ Return ONLY valid JSON with these exact keys:
 
                 try {
                     const { base64, mimeType } = await resizeImageToBase64(file);
-                    const prompt = `Extract medicine details from this medicine strip, box, or label photo.
+                    const prompt = `Extract medicine details from this medicine strip, foil back, box, or label photo.
+Rules:
+- For "name", prefer the BRAND name (e.g., Augmentin, Dolo-650, Pantotas-40) over the generic chemical name. Only use the generic name if no brand name is visible.
+- Look carefully for embossed or stamped expiry dates marked EXP, Expiry, Use Before, or E:.
+- Convert expiry dates to YYYY-MM-DD (if only MM/YYYY or MM/YY is printed, use the last day of that month).
 Return ONLY valid JSON with these exact keys (use "" if unreadable):
 {
-  "name": "Brand or medicine name with strength if shown",
+  "name": "Brand name with strength if shown",
   "ingredient": "Active ingredient(s) and strength",
   "category": "One of: Pain Relief, Cold & Flu, Allergy, First Aid, Digestive, Vitamins, Prescription, Other",
   "form": "One of: Tablet, Capsule, Syrup, Drops, Cream/Ointment, Spray, Injection, Other",
-  "expiryDate": "Expiry date in YYYY-MM-DD format (if only MM/YYYY is printed, use the last day of that month)",
-  "notes": "Brief usage or dosage note if visible on label"
+  "expiryDate": "YYYY-MM-DD or empty string",
+  "notes": "Brief usage or dosage note if visible"
 }`;
                     const result = await callGeminiWithImage(prompt, base64, mimeType);
                     if (result.name) document.getElementById('medName').value = result.name;
